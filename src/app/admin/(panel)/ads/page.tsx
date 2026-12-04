@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   CartesianGrid,
@@ -69,23 +69,35 @@ export default function AdminAdsPage() {
   const [revAmount, setRevAmount] = useState("");
   const [revNote, setRevNote] = useState("");
 
-  const load = useCallback(async () => {
+  async function load() {
     setLoading(true);
     const res = await fetch("/api/admin/ads");
     if (res.ok) {
       const json: AdsDashboardData = await res.json();
       setData(json);
       setAdsTxtDraft(json.adsTxt);
-      if (!adPlacementId && json.placements[0]) {
-        setAdPlacementId(json.placements[0].id);
-      }
+      setAdPlacementId((prev) => prev || json.placements[0]?.id || "");
     }
     setLoading(false);
-  }, [adPlacementId]);
+  }
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    fetch("/api/admin/ads")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: AdsDashboardData | null) => {
+        if (!active || !json) return;
+        setData(json);
+        setAdsTxtDraft(json.adsTxt);
+        setAdPlacementId((prev) => prev || json.placements[0]?.id || "");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function postAction(payload: Record<string, unknown>, msg: string) {
     const res = await fetch("/api/admin/ads", {

@@ -55,22 +55,25 @@ export default function AdminArticlesPage() {
   const [notesCat, setNotesCat] = useState("");
   const [drafting, setDrafting] = useState(false);
 
-  const loadArticles = useCallback(async () => {
-    setLoading(true);
+  const buildArticleParams = useCallback(() => {
     const params = new URLSearchParams();
     if (status !== "ALL") params.set("status", status);
     if (categoryId !== "ALL") params.set("categoryId", categoryId);
     if (search.trim()) params.set("search", search.trim());
     if (from) params.set("from", from);
     if (to) params.set("to", to);
+    return params.toString();
+  }, [status, categoryId, search, from, to]);
 
-    const res = await fetch(`/api/admin/articles?${params.toString()}`);
+  async function loadArticles() {
+    setLoading(true);
+    const res = await fetch(`/api/admin/articles?${buildArticleParams()}`);
     if (res.ok) {
       const data = await res.json();
       setArticles(data.articles || []);
     }
     setLoading(false);
-  }, [status, categoryId, search, from, to]);
+  }
 
   useEffect(() => {
     fetch("/api/admin/categories")
@@ -84,8 +87,19 @@ export default function AdminArticlesPage() {
   }, []);
 
   useEffect(() => {
-    loadArticles();
-  }, [loadArticles]);
+    let active = true;
+    fetch(`/api/admin/articles?${buildArticleParams()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setArticles(data.articles || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [buildArticleParams]);
 
   async function updateRowStatus(id: string, nextStatus: "PUBLISHED" | "UNPUBLISHED") {
     const prev = articles;

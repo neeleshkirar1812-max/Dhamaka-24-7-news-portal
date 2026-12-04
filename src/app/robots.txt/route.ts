@@ -7,6 +7,7 @@ export async function GET() {
 Allow: /
 Disallow: /admin/
 Disallow: /api/admin/
+Disallow: /api/cron/
 
 Sitemap: ${base}/sitemap.xml
 Sitemap: ${base}/news-sitemap.xml

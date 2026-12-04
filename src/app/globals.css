@@ -1,3 +1,4 @@
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400..800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
 :root {
@@ -12,7 +13,7 @@
   --color-foreground: var(--foreground);
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
-  --font-sans: var(--font-devanagari), var(--font-inter), system-ui, -apple-system, sans-serif;
+  --font-sans: "Noto Sans Devanagari", "Inter", "Nirmala UI", "Mangal", system-ui, -apple-system, sans-serif;
 }
 
 body {

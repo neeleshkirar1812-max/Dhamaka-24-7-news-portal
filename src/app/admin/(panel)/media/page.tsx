@@ -26,7 +26,15 @@ export default function AdminMediaPage() {
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/admin/media")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setMedia(data.media || []);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {

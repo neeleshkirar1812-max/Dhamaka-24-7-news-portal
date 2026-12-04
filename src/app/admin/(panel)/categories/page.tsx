@@ -30,7 +30,15 @@ export default function AdminCategoriesPage() {
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/admin/categories")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setCategories(data.categories || []);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCreate(e: React.FormEvent) {

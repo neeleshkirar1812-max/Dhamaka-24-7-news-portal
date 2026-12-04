@@ -24,7 +24,15 @@ export default function AdminTagsPage() {
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/admin/tags")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setTags(data.tags || []);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCreate(e: React.FormEvent) {

@@ -16,18 +16,19 @@ export default function TrashArticlesPage() {
   const [articles, setArticles] = useState<TrashArticle[]>([]);
   const [loading, setLoading] = useState(true);
 
-  async function load() {
-    setLoading(true);
-    const res = await fetch("/api/admin/articles?trash=true");
-    if (res.ok) {
-      const data = await res.json();
-      setArticles(data.articles || []);
-    }
-    setLoading(false);
-  }
-
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/admin/articles?trash=true")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setArticles(data.articles || []);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function restore(id: string) {

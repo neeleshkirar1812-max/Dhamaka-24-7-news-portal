@@ -496,7 +496,7 @@ export default function AdminAutoNewsPage() {
             <div>
               <div className="font-semibold text-slate-800">AI Editorial Photo</div>
               <div className="text-[11px] text-slate-500">
-                Copyright-free फोटो बना कर Cloudinary में सेव करें
+                Copyright-free फोटो बना कर Media Library में सेव करें
               </div>
             </div>
           </label>

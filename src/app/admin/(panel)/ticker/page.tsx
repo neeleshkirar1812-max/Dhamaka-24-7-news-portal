@@ -26,7 +26,15 @@ export default function AdminTickerPage() {
   }
 
   useEffect(() => {
-    load();
+    let active = true;
+    fetch("/api/admin/ticker")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (active && data) setItems(data.items || []);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleCreate(e: React.FormEvent) {
