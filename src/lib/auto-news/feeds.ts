@@ -148,14 +148,19 @@ export function buildFeedUrlsForTopic(topic: {
 
   if (topic.scope === "GLOBAL") {
     urls.push("https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=hi&gl=IN&ceid=IN:hi");
+    urls.push("https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=en-IN&gl=IN&ceid=IN:en");
     urls.push("https://feeds.bbci.co.uk/news/world/rss.xml");
   } else if (topic.scope === "NATIONAL") {
     urls.push("https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=hi&gl=IN&ceid=IN:hi");
+    urls.push("https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=en-IN&gl=IN&ceid=IN:en");
     urls.push("https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3");
   } else {
-    // STATE or CITY: search Hindi news + English India regional fallback
+    // STATE or CITY: search Hindi queries + English India regional fallback for stronger multi-source clusters
     urls.push(
       `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`
+    );
+    urls.push(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} समाचार when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`
     );
     urls.push(
       `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} Madhya Pradesh news when:4d`)}&hl=en-IN&gl=IN&ceid=IN:en`
@@ -261,7 +266,7 @@ export async function fetchClusteredNewsForTopic(topic: {
 
   const clusters: FeedCluster[] = [];
   for (const item of flat) {
-    const existing = clusters.find((c) => tokenOverlapSimilarity(c.primary.title, item.title) >= 0.35);
+    const existing = clusters.find((c) => tokenOverlapSimilarity(c.primary.title, item.title) >= 0.26);
     if (existing) {
       if (
         existing.supporting.length < 4 &&

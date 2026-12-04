@@ -284,33 +284,36 @@ async function callGeminiText({
     }
   }
 
-  const baseModels = Array.from(
-    new Set([
-      model,
-      "gemini-3.5-flash-lite",
-      "gemini-4-hydrogen",
-      "gemini-flash-lite-latest",
-      "gemini-flash-latest",
-    ])
+  const searchModels = Array.from(new Set([model, "gemini-4-hydrogen"]));
+  const textModels = Array.from(
+    new Set([model, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-flash-lite-latest"])
   );
-  const candidates: Array<{ model: string; withSearch: boolean }> = [
-    ...baseModels.map((m) => ({ model: m, withSearch: useSearch })),
-    ...(useSearch ? baseModels.slice(0, 2).map((m) => ({ model: m, withSearch: false })) : []),
-  ];
+  const candidates: Array<{ model: string; withSearch: boolean }> = useSearch
+    ? [
+        ...searchModels.map((m) => ({ model: m, withSearch: true })),
+        ...textModels.map((m) => ({ model: m, withSearch: false })),
+      ]
+    : textModels.map((m) => ({ model: m, withSearch: false }));
 
   let lastErr: unknown;
   for (const candidate of candidates) {
     try {
-      const interaction = await gemini.interactions.create({
-        model: candidate.model,
-        system_instruction: system,
-        input,
-        ...(candidate.withSearch ? { tools: [{ type: "google_search" as const }] } : {}),
-        generation_config: {
-          max_output_tokens: maxTokens,
+      const interaction = await gemini.interactions.create(
+        {
+          model: candidate.model,
+          system_instruction: system,
+          input,
+          ...(candidate.withSearch ? { tools: [{ type: "google_search" as const }] } : {}),
+          generation_config: {
+            max_output_tokens: maxTokens,
+          },
+          store: false,
         },
-        store: false,
-      });
+        {
+          retries: { strategy: "none" },
+          timeout_ms: 24_000,
+        }
+      );
 
       await prisma.aiLog.create({
         data: {
@@ -331,14 +334,11 @@ async function callGeminiText({
       lastErr = err;
       const info = formatSafeAiError(err);
       const status = info.status;
-      if (status === 429) {
-        throw new AiServiceError("AI rate limit reached. Please try again shortly.", "API_ERROR", 429);
-      }
       if (info.isInvalidKey) {
         throw new AiServiceError(info.detail, "API_ERROR", status || 400);
       }
-      // Retry fallback model/mode on 503 overload, 400 tool/param mismatch, or 404 model unavailability
-      if (status === 503 || status === 400 || status === 404) {
+      // Retry next model/mode (including non-grounded text fallback) on 429 quota/rate limits, 503 overload, 400 tool mismatch, or 404 model unavailability
+      if (status === 429 || status === 503 || status === 400 || status === 404) {
         continue;
       }
       throw new AiServiceError(info.detail, "API_ERROR", 502);
@@ -494,18 +494,24 @@ export async function generateEditorialImage(
 
   const gemini = getGeminiClient(status.apiKey);
   try {
-    const interaction = await gemini.interactions.create({
-      model: "gemini-nano-banana-2.1",
-      input: prompt.trim(),
-      response_modalities: ["image"],
-      generation_config: {
-        image_config: {
-          aspect_ratio: "16:9",
-          image_size: "1K",
+    const interaction = await gemini.interactions.create(
+      {
+        model: "gemini-nano-banana-2.1",
+        input: prompt.trim(),
+        response_modalities: ["image"],
+        generation_config: {
+          image_config: {
+            aspect_ratio: "16:9",
+            image_size: "1K",
+          },
         },
+        store: false,
       },
-      store: false,
-    });
+      {
+        retries: { strategy: "none" },
+        timeout_ms: 18_000,
+      }
+    );
 
     await prisma.aiLog.create({
       data: {

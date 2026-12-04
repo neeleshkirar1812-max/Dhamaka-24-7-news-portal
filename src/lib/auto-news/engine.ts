@@ -253,6 +253,9 @@ export async function runAutoNewsCycle(
 
         summary.processed += 1;
         topicHandled += 1;
+        if (summary.processed > 1) {
+          await new Promise((r) => setTimeout(r, 1200));
+        }
 
         try {
           const verified = await aiFactCheckAndWriteNews({
