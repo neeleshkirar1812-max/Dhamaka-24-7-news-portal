@@ -13,6 +13,8 @@ const eslintConfig = defineConfig([
     "build/**",
     "next-env.d.ts",
     "ott-platform/**",
+    "fake-job-detector/**",
+    "jobshield/**",
   ]),
 ]);
 

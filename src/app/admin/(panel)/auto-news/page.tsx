@@ -572,6 +572,11 @@ export default function AdminAutoNewsPage() {
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <input
               type="password"
+              name="cron-secret-manual"
+              autoComplete="new-password"
+              data-lpignore="true"
+              readOnly
+              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
               value={cronSecretInput}
               onChange={(e) => setCronSecretInput(e.target.value)}
               placeholder={

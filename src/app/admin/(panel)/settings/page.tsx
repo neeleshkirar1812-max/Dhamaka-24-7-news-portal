@@ -96,12 +96,14 @@ export default function AdminSettingsPage() {
     <div className="space-y-6 max-w-4xl">
       <h1 className="text-2xl font-bold text-slate-900">Site &amp; AI Settings</h1>
 
-      <form onSubmit={saveSettings} className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
+      <form onSubmit={saveSettings} autoComplete="off" className="bg-white rounded-xl border border-slate-200 p-6 space-y-5">
         <h2 className="text-base font-bold text-slate-900 border-b border-slate-100 pb-2">General &amp; SEO</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Site Name</label>
             <input
+              name="siteName"
+              autoComplete="off"
               value={settings.siteName}
               onChange={(e) => setSettings({ ...settings, siteName: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -110,6 +112,8 @@ export default function AdminSettingsPage() {
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Site Tagline</label>
             <input
+              name="siteTagline"
+              autoComplete="off"
               value={settings.siteTagline}
               onChange={(e) => setSettings({ ...settings, siteTagline: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -120,6 +124,7 @@ export default function AdminSettingsPage() {
             <input
               name="adsenseClientId"
               autoComplete="off"
+              data-lpignore="true"
               value={settings.adsenseClientId}
               onChange={(e) => setSettings({ ...settings, adsenseClientId: e.target.value })}
               placeholder="ca-pub-xxxxxxxxxxxxxxxx"
@@ -129,6 +134,8 @@ export default function AdminSettingsPage() {
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">Default Meta Title</label>
             <input
+              name="defaultMetaTitle"
+              autoComplete="off"
               value={settings.defaultMetaTitle}
               onChange={(e) => setSettings({ ...settings, defaultMetaTitle: e.target.value })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
@@ -177,6 +184,11 @@ export default function AdminSettingsPage() {
             </label>
             <input
               type="password"
+              name="gemini-api-key-manual"
+              autoComplete="new-password"
+              data-lpignore="true"
+              readOnly
+              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
               value={geminiApiKeyInput}
               onChange={(e) => setGeminiApiKeyInput(e.target.value)}
               placeholder="Paste AQ... or AIza... key and click Save Settings"
@@ -189,6 +201,11 @@ export default function AdminSettingsPage() {
             </label>
             <input
               type="password"
+              name="anthropic-api-key-manual"
+              autoComplete="new-password"
+              data-lpignore="true"
+              readOnly
+              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
               value={anthropicApiKeyInput}
               onChange={(e) => setAnthropicApiKeyInput(e.target.value)}
               placeholder="Paste sk-ant-... key and click Save Settings"

@@ -52,6 +52,30 @@ export async function POST(req: Request) {
   try {
     const body = z.record(z.string(), z.string().max(1000)).parse(await req.json());
 
+    const rawAdsense = body.adsenseClientId?.trim();
+    if (rawAdsense && !/^(ca-)?pub-\d{8,}$/i.test(rawAdsense)) {
+      return NextResponse.json(
+        { error: "AdSense Client ID must start with ca-pub- (not an email address)." },
+        { status: 400 }
+      );
+    }
+
+    const rawGemini = body.geminiApiKey?.trim();
+    if (rawGemini && (rawGemini.length < 24 || rawGemini.includes("@") || /\s/.test(rawGemini))) {
+      return NextResponse.json(
+        { error: "Invalid Google Gemini API key format. Paste a valid AIza... key." },
+        { status: 400 }
+      );
+    }
+
+    const rawAnthropic = body.anthropicApiKey?.trim();
+    if (rawAnthropic && (!rawAnthropic.startsWith("sk-ant-") || rawAnthropic.length < 24)) {
+      return NextResponse.json(
+        { error: "Invalid Anthropic API key format." },
+        { status: 400 }
+      );
+    }
+
     for (const key of ALLOWED_KEYS) {
       if (body[key] !== undefined) {
         await prisma.setting.upsert({

@@ -88,6 +88,7 @@ export function AdSlotClient({
         adId: type === "CUSTOM" ? currentAd?.id ?? null : null,
         event: "impression",
       }),
+      keepalive: true,
     }).catch(() => {});
   }, [visible, type, placementId, currentAd?.id]);
 
