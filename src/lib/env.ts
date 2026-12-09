@@ -39,3 +39,13 @@ export const env = {
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET ?? "",
   cronSecret: process.env.CRON_SECRET ?? "",
 };
+
+export const USE_SECURE_AUTH_COOKIE =
+  (process.env.NEXTAUTH_URL ?? "").startsWith("https://") ||
+  (process.env.RENDER_EXTERNAL_URL ?? "").startsWith("https://") ||
+  ((process.env.NEXT_PUBLIC_SITE_URL ?? "").startsWith("https://") &&
+    process.env.NODE_ENV === "production");
+
+export const AUTH_COOKIE_NAME = USE_SECURE_AUTH_COOKIE
+  ? "__Secure-next-auth.session-token"
+  : "next-auth.session-token";

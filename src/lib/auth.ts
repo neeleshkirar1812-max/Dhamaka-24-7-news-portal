@@ -3,7 +3,7 @@ import { getServerSession } from "next-auth";
 import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
-import { env } from "@/lib/env";
+import { AUTH_COOKIE_NAME, USE_SECURE_AUTH_COOKIE, env } from "@/lib/env";
 import { checkRateLimit, resetRateLimit } from "@/lib/rate-limit";
 
 const LOGIN_MAX_ATTEMPTS = 5;
@@ -21,15 +21,12 @@ export const authOptions: NextAuthOptions = {
   },
   cookies: {
     sessionToken: {
-      name:
-        process.env.NODE_ENV === "production"
-          ? "__Secure-next-auth.session-token"
-          : "next-auth.session-token",
+      name: AUTH_COOKIE_NAME,
       options: {
         httpOnly: true,
         sameSite: "lax",
         path: "/",
-        secure: process.env.NODE_ENV === "production",
+        secure: USE_SECURE_AUTH_COOKIE,
       },
     },
   },

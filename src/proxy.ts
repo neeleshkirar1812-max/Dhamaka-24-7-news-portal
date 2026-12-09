@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { AUTH_COOKIE_NAME, USE_SECURE_AUTH_COOKIE } from "@/lib/env";
 
 function withSecurityHeaders(res: NextResponse): NextResponse {
   res.headers.set("X-Frame-Options", "SAMEORIGIN");
@@ -23,6 +24,8 @@ export async function proxy(req: NextRequest) {
   const token = await getToken({
     req,
     secret: process.env.NEXTAUTH_SECRET,
+    cookieName: AUTH_COOKIE_NAME,
+    secureCookie: USE_SECURE_AUTH_COOKIE,
   });
 
   if (pathname === "/admin/login") {
