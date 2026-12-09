@@ -127,7 +127,7 @@ export function AdSlotClient({
       {visible && type === "CUSTOM" && currentAd && (
         <div className="w-full text-center">
           <a
-            href={currentAd.targetUrl}
+            href={/^https?:\/\//i.test(currentAd.targetUrl) ? currentAd.targetUrl : "#"}
             target="_blank"
             rel="noopener noreferrer sponsored"
             onClick={handleClick}

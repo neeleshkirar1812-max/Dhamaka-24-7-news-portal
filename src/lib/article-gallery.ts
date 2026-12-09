@@ -23,19 +23,42 @@ export const GalleryImagesArraySchema = z
 const MAX_GALLERY_SLIDES = 12;
 
 /**
+ * Validates that a URL strictly uses http: or https: (blocks javascript:/data:/file: XSS).
+ */
+export function isSafeHttpUrl(raw: string | null | undefined): raw is string {
+  if (!raw || typeof raw !== "string") return false;
+  try {
+    const u = new URL(raw.trim());
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validates that a navigation link is "#", a safe relative path, or http(s).
+ */
+export function isSafeNavUrl(raw: string | null | undefined): raw is string {
+  if (!raw || typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (trimmed === "#") return true;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+    return true;
+  }
+  return isSafeHttpUrl(trimmed);
+}
+
+/**
  * Validates that an image URL uses http(s) or a safe app-relative path (not protocol-relative //).
  */
 export function isSafeImageUrl(raw: string | null | undefined): raw is string {
   if (!raw || typeof raw !== "string") return false;
   const trimmed = raw.trim();
   if (!trimmed) return false;
-  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
-  try {
-    const u = new URL(trimmed);
-    return u.protocol === "http:" || u.protocol === "https:";
-  } catch {
-    return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//") && !trimmed.startsWith("/\\")) {
+    return true;
   }
+  return isSafeHttpUrl(trimmed);
 }
 
 /**

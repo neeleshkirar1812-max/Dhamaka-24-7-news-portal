@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isSafeNavUrl } from "@/lib/article-gallery";
 
 export async function GET() {
   const session = await getAdminSession();
@@ -22,7 +23,12 @@ export async function POST(req: Request) {
     const data = z
       .object({
         text: z.string().min(1).max(160),
-        url: z.string().max(500).optional().nullable(),
+        url: z
+          .string()
+          .max(500)
+          .optional()
+          .nullable()
+          .refine((v) => !v || !v.trim() || isSafeNavUrl(v), "Invalid ticker URL"),
         order: z.number().int().default(0),
       })
       .parse(await req.json());

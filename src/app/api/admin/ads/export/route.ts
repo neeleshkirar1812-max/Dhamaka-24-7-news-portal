@@ -2,6 +2,11 @@ import { NextResponse } from "next/server";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 
+function escapeCsvCell(raw: string): string {
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export async function GET() {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -23,8 +28,8 @@ export async function GET() {
         : "0.00";
       return [
         s.date.toISOString().slice(0, 10),
-        `"${s.placement.name}"`,
-        `"${s.ad?.title ?? "AdSense / Placement"}"`,
+        escapeCsvCell(s.placement.name),
+        escapeCsvCell(s.ad?.title ?? "AdSense / Placement"),
         s.impressions,
         s.clicks,
         ctr,

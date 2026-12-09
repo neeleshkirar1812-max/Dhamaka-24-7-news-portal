@@ -38,7 +38,6 @@ const PatchSchema = z.union([
       maxPerRun: z.number().int().min(1).max(8).optional(),
       generateImage: z.boolean().optional(),
       intervalMinutes: z.number().int().min(15).max(1440).optional(),
-      cronSecret: z.string().max(200).optional(),
     }),
   }),
 ]);
@@ -159,9 +158,6 @@ export async function PATCH(req: Request) {
       }
       if (s.intervalMinutes !== undefined) {
         updates.push(["autoNewsIntervalMinutes", String(s.intervalMinutes)]);
-      }
-      if (s.cronSecret?.trim()) {
-        updates.push(["autoNewsCronSecret", s.cronSecret.trim()]);
       }
 
       for (const [key, value] of updates) {

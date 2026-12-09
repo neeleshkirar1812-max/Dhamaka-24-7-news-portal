@@ -132,7 +132,7 @@ export function ArticleForm({
 
   const aiAvailable = aiStatus.configured && aiStatus.enabled && !aiStatus.limitReached;
   const aiDisabledReason = !aiStatus.configured
-    ? "Set GEMINI_API_KEY (free tier) or ANTHROPIC_API_KEY"
+    ? "AI service is not configured on the server"
     : !aiStatus.enabled
     ? "AI is disabled in Site Settings"
     : aiStatus.limitReached

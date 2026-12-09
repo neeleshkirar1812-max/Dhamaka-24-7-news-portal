@@ -64,7 +64,7 @@ export default async function AdminDashboardPage() {
       value: `${aiStatus.todayCalls} / ${aiStatus.dailyLimit}`,
       sub: aiStatus.enabled
         ? `${aiStatus.todayInputTokens + aiStatus.todayOutputTokens} tokens · ${aiStatus.model}`
-        : "AI disabled or API key missing",
+        : "AI assistant currently inactive",
       icon: Sparkles,
     },
   ];

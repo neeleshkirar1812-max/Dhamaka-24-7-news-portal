@@ -22,7 +22,7 @@ async function handleCron(req: Request) {
     return NextResponse.json(
       {
         error:
-          "Cron secret is not configured. Set CRON_SECRET in Render or save Cron Secret inside AI News Desk.",
+          "Cron secret is not configured. Set CRON_SECRET on server environment.",
       },
       { status: 403 }
     );

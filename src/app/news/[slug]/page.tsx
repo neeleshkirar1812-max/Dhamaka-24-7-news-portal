@@ -126,7 +126,9 @@ export default async function ArticleDetailPage({
 
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-6">

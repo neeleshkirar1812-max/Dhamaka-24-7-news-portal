@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { isSafeHttpUrl, isSafeImageUrl } from "@/lib/article-gallery";
 
 function startOfDaysAgo(days: number): Date {
   const d = new Date();
@@ -258,8 +259,16 @@ export async function POST(req: Request) {
         .object({
           placementId: z.string().min(1),
           title: z.string().min(1).max(160),
-          imageUrl: z.string().min(1).max(1000),
-          targetUrl: z.string().url(),
+          imageUrl: z
+            .string()
+            .min(1)
+            .max(1000)
+            .refine((v) => isSafeImageUrl(v), "Invalid ad image URL"),
+          targetUrl: z
+            .string()
+            .min(1)
+            .max(1000)
+            .refine((v) => isSafeHttpUrl(v), "Target URL must start with http:// or https://"),
           cpm: z.number().min(0).default(0),
           cpc: z.number().min(0).default(0),
           startDate: z.string().optional().nullable(),

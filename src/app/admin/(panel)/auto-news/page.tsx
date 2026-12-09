@@ -119,7 +119,6 @@ export default function AdminAutoNewsPage() {
   const [stats, setStats] = useState({ publishedToday: 0, draftsToday: 0, rejectedToday: 0 });
 
   // Settings form state
-  const [cronSecretInput, setCronSecretInput] = useState("");
   const [savingSettings, setSavingSettings] = useState(false);
 
   // Add City / Region form state
@@ -187,7 +186,6 @@ export default function AdminAutoNewsPage() {
             maxPerRun: config.maxPerRun,
             generateImage: config.generateImage,
             intervalMinutes: config.intervalMinutes,
-            ...(cronSecretInput.trim() ? { cronSecret: cronSecretInput.trim() } : {}),
           },
         }),
       });
@@ -197,7 +195,6 @@ export default function AdminAutoNewsPage() {
       } else {
         toast.success("AI News Desk settings saved");
         if (d.config) setConfig(d.config);
-        setCronSecretInput("");
       }
     } finally {
       setSavingSettings(false);
@@ -329,18 +326,12 @@ export default function AdminAutoNewsPage() {
         </button>
       </div>
 
-      {/* Warning if AI key missing */}
+      {/* Notice if AI service inactive */}
       {aiStatus && !aiStatus.configured && (
         <div className="bg-amber-50 border border-amber-300 text-amber-900 rounded-xl p-4 text-sm flex flex-wrap items-center justify-between gap-3">
           <span>
-            AI Engine चलाने के लिए <strong>Settings</strong> में जाकर <strong>Google Gemini API Key</strong> (Free Tier) सेव करें।
+            AI Engine अभी सर्वर एनवायरनमेंट पर सक्रिय नहीं है — कृपया सर्वर कॉन्फ़िगरेशन की जांच करें।
           </span>
-          <Link
-            href="/admin/settings"
-            className="px-3 py-1.5 rounded-lg bg-amber-700 text-white text-xs font-semibold hover:bg-amber-800"
-          >
-            Open Settings
-          </Link>
         </div>
       )}
 
@@ -569,23 +560,15 @@ export default function AdminAutoNewsPage() {
               <Copy className="w-3 h-3" /> Copy URL
             </button>
           </div>
-          <div className="flex flex-wrap items-center gap-2 pt-1">
-            <input
-              type="password"
-              name="cron-secret-manual"
-              autoComplete="new-password"
-              data-lpignore="true"
-              readOnly
-              onFocus={(e) => e.currentTarget.removeAttribute("readonly")}
-              value={cronSecretInput}
-              onChange={(e) => setCronSecretInput(e.target.value)}
-              placeholder={
-                config.hasCronSecret
-                  ? "Cron Secret Configured (enter new value to rotate)"
-                  : "Set Cron Secret (pass as ?secret=... or Bearer token)"
-              }
-              className="flex-1 min-w-[240px] px-3 py-1.5 border border-slate-300 rounded-lg bg-white"
-            />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <span className="text-[11px] text-slate-600">
+              Cron Secret Status:{" "}
+              <strong>
+                {config.hasCronSecret
+                  ? "Configured securely on server (Bearer token / ?secret=...)"
+                  : "Set CRON_SECRET on server environment to authorize external cron pings"}
+              </strong>
+            </span>
             <button
               type="submit"
               disabled={savingSettings}

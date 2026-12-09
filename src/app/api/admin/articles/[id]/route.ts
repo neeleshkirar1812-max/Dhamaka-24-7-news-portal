@@ -5,7 +5,12 @@ import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
 import { slugify } from "@/lib/slugify";
-import { GalleryImagesArraySchema, serializeGalleryImages } from "@/lib/article-gallery";
+import {
+  GalleryImagesArraySchema,
+  isSafeHttpUrl,
+  isSafeImageUrl,
+  serializeGalleryImages,
+} from "@/lib/article-gallery";
 
 const ArticlePatchSchema = z.object({
   title: z.string().min(1).max(300).optional(),
@@ -13,7 +18,12 @@ const ArticlePatchSchema = z.object({
   subtitle: z.string().max(400).optional().nullable(),
   excerpt: z.string().max(600).optional().nullable(),
   content: z.string().min(1).optional(),
-  featuredImage: z.string().max(1000).optional().nullable(),
+  featuredImage: z
+    .string()
+    .max(1000)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !v.trim() || isSafeImageUrl(v), "Invalid image URL"),
   galleryImages: GalleryImagesArraySchema,
   imageCaption: z.string().max(400).optional().nullable(),
   imageAlt: z.string().max(250).optional().nullable(),
@@ -25,7 +35,12 @@ const ArticlePatchSchema = z.object({
   categoryId: z.string().min(1).optional(),
   metaTitle: z.string().max(100).optional().nullable(),
   metaDescription: z.string().max(220).optional().nullable(),
-  canonicalUrl: z.string().max(500).optional().nullable(),
+  canonicalUrl: z
+    .string()
+    .max(500)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !v.trim() || isSafeHttpUrl(v), "Invalid canonical URL"),
   aiSummary: z.string().max(1500).optional().nullable(),
   aiAssisted: z.boolean().optional(),
   scheduledAt: z.string().optional().nullable(),
