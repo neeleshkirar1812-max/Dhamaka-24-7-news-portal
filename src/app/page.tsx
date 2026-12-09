@@ -8,6 +8,8 @@ import { SiteFooter } from "@/components/public/SiteFooter";
 import { ArticleCard } from "@/components/public/ArticleCard";
 import { LoadMoreFeed } from "@/components/public/LoadMoreFeed";
 import { AdSlot } from "@/components/public/AdSlot";
+import { ArticlePhotoSlider } from "@/components/public/ArticlePhotoSlider";
+import { buildArticlePhotoSlides } from "@/lib/article-gallery";
 
 export const revalidate = 60;
 
@@ -51,6 +53,7 @@ export default async function HomePage() {
 
   const heroPool = featuredRaw.length >= 5 ? featuredRaw : latestArticles.slice(0, 5);
   const leadStory = heroPool[0];
+  const leadSlides = leadStory ? buildArticlePhotoSlides(leadStory) : [];
   const sideStories = heroPool.slice(1, 5);
 
   return (
@@ -61,32 +64,14 @@ export default async function HomePage() {
         {/* Hero Section: 1 Lead + 4 Side Stories */}
         {leadStory && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <Link
+            <ArticlePhotoSlider
+              variant="hero"
+              title={leadStory.title}
+              slides={leadSlides}
               href={`/news/${leadStory.slug}`}
-              className="lg:col-span-7 group relative rounded-xl overflow-hidden bg-slate-900 min-h-[300px] sm:min-h-[380px] flex items-end shadow-md"
-            >
-              {leadStory.featuredImage && (
-                <img
-                  src={leadStory.featuredImage}
-                  alt={leadStory.imageAlt || leadStory.title}
-                  className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent" />
-              <div className="relative p-5 sm:p-7 text-white">
-                <span className="inline-block px-2.5 py-0.5 rounded bg-red-700 text-xs font-bold mb-2">
-                  {leadStory.category.name}
-                </span>
-                <h1 className="text-xl sm:text-3xl font-extrabold leading-snug group-hover:text-red-200 transition">
-                  {leadStory.title}
-                </h1>
-                {leadStory.excerpt && (
-                  <p className="text-xs sm:text-sm text-slate-200 mt-2 line-clamp-2">
-                    {leadStory.excerpt}
-                  </p>
-                )}
-              </div>
-            </Link>
+              categoryName={leadStory.category.name}
+              excerpt={leadStory.excerpt}
+            />
 
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
               {sideStories.map((story) => (

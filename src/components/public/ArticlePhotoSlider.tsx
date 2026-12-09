@@ -1,0 +1,298 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { ChevronLeft, ChevronRight, Images, Pause, Play } from "lucide-react";
+import type { GallerySlide } from "@/lib/article-gallery";
+
+interface BaseSliderProps {
+  title: string;
+  slides: GallerySlide[];
+  autoPlayMs?: number;
+}
+
+interface ArticleVariantProps extends BaseSliderProps {
+  variant: "article";
+  defaultCaption?: string | null;
+}
+
+interface HeroVariantProps extends BaseSliderProps {
+  variant: "hero";
+  href: string;
+  categoryName: string;
+  excerpt?: string | null;
+}
+
+type ArticlePhotoSliderProps = ArticleVariantProps | HeroVariantProps;
+
+export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
+  const { title, slides, autoPlayMs = 4000, variant } = props;
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [hovered, setHovered] = useState(false);
+  const [userPaused, setUserPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
+
+  const count = slides.length;
+  const safeIndex = count > 0 ? activeIndex % count : 0;
+
+  useEffect(() => {
+    if (count <= 1 || hovered || userPaused) return;
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ) {
+      return;
+    }
+
+    const timer = setInterval(() => {
+      setActiveIndex((prev) => (prev + 1) % count);
+    }, autoPlayMs);
+
+    return () => clearInterval(timer);
+  }, [count, hovered, userPaused, autoPlayMs]);
+
+  if (count === 0 && variant === "article") return null;
+
+  function goPrev() {
+    if (count === 0) return;
+    setActiveIndex((prev) => (prev - 1 + count) % count);
+  }
+
+  function goNext() {
+    if (count === 0) return;
+    setActiveIndex((prev) => (prev + 1) % count);
+  }
+
+  function handleTouchStart(e: React.TouchEvent) {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  }
+
+  function handleTouchEnd(e: React.TouchEvent) {
+    if (touchStartX.current === null || count <= 1) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const delta = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(delta) < 40) return;
+    if (delta < 0) goNext();
+    else goPrev();
+  }
+
+  const activeSlide = slides[safeIndex];
+
+  if (variant === "hero") {
+    return (
+      <div
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="lg:col-span-7 group relative rounded-xl overflow-hidden bg-slate-900 min-h-[300px] sm:min-h-[380px] flex items-end shadow-md"
+      >
+        {/* Sliding Photo Track */}
+        <div
+          className="absolute inset-0 flex h-full transition-transform duration-500 ease-out"
+          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+        >
+          {slides.map((slide, idx) => (
+            <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0 relative">
+              <img
+                src={slide.url}
+                alt={slide.alt || title}
+                loading={idx === 0 ? "eager" : "lazy"}
+                className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500"
+              />
+            </div>
+          ))}
+        </div>
+
+        {/* Readability Gradient */}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
+
+        {/* Clickable Overlay Link */}
+        <Link
+          href={props.href}
+          aria-label={title}
+          className="absolute inset-0 z-10"
+        />
+
+        {/* Hero Gallery Controls */}
+        {count > 1 && (
+          <>
+            <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 bg-black/65 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">
+              <Images className="w-3.5 h-3.5 text-red-400" />
+              <span>
+                {safeIndex + 1} / {count}
+              </span>
+              <button
+                type="button"
+                aria-label={userPaused ? "Auto-scroll चालू करें" : "Auto-scroll रोकें"}
+                onClick={() => setUserPaused((p) => !p)}
+                className="ml-0.5 p-0.5 rounded-full hover:bg-white/20 transition cursor-pointer"
+              >
+                {userPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              aria-label="पिछली तस्वीर (Previous)"
+              onClick={goPrev}
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              aria-label="अगली तस्वीर (Next)"
+              onClick={goNext}
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+
+            <div className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 bg-black/45 px-2 py-1 rounded-full">
+              {slides.map((slide, idx) => (
+                <button
+                  key={`${slide.url}-dot-${idx}`}
+                  type="button"
+                  aria-label={`Slide ${idx + 1}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    idx === safeIndex ? "w-5 bg-white" : "w-1.5 bg-white/55 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+
+        {/* Headline & Excerpt */}
+        <div className="relative z-10 pointer-events-none p-5 sm:p-7 text-white max-w-full">
+          <span className="inline-block px-2.5 py-0.5 rounded bg-red-700 text-xs font-bold mb-2">
+            {props.categoryName}
+          </span>
+          <h1 className="text-xl sm:text-3xl font-extrabold leading-snug group-hover:text-red-200 transition">
+            {title}
+          </h1>
+          {props.excerpt && (
+            <p className="text-xs sm:text-sm text-slate-200 mt-2 line-clamp-2">
+              {props.excerpt}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Article Detail Photo Scroller Variant
+  const resolvedCaption = activeSlide.caption || props.defaultCaption || null;
+
+  return (
+    <figure className="mt-5">
+      <div
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950 aspect-video max-h-[460px] w-full group"
+      >
+        <div
+          className="flex h-full w-full transition-transform duration-500 ease-out"
+          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+        >
+          {slides.map((slide, idx) => (
+            <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0">
+              <img
+                src={slide.url}
+                alt={slide.alt || title}
+                loading={idx === 0 ? "eager" : "lazy"}
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ))}
+        </div>
+
+        {count > 1 && (
+          <>
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-1.5 bg-black/65 backdrop-blur-xs text-white text-xs font-semibold px-2.5 py-1 rounded-full">
+              <Images className="w-3.5 h-3.5 text-red-400" />
+              <span>
+                फ़ोटो {safeIndex + 1} / {count}
+              </span>
+              <button
+                type="button"
+                aria-label={userPaused ? "Auto-scroll चालू करें" : "Auto-scroll रोकें"}
+                onClick={() => setUserPaused((p) => !p)}
+                className="ml-0.5 p-0.5 rounded-full hover:bg-white/20 transition cursor-pointer"
+              >
+                {userPaused ? <Play className="w-3 h-3" /> : <Pause className="w-3 h-3" />}
+              </button>
+            </div>
+
+            <button
+              type="button"
+              aria-label="पिछली तस्वीर (Previous)"
+              onClick={goPrev}
+              className="absolute left-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer shadow"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              aria-label="अगली तस्वीर (Next)"
+              onClick={goNext}
+              className="absolute right-3 top-1/2 -translate-y-1/2 z-10 w-9 h-9 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-90 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer shadow"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+
+            <div className="absolute bottom-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-1.5 bg-black/50 backdrop-blur-xs px-2.5 py-1 rounded-full">
+              {slides.map((slide, idx) => (
+                <button
+                  key={`${slide.url}-dot-${idx}`}
+                  type="button"
+                  aria-label={`फ़ोटो ${idx + 1}`}
+                  onClick={() => setActiveIndex(idx)}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    idx === safeIndex ? "w-6 bg-white" : "w-2 bg-white/55 hover:bg-white/80"
+                  }`}
+                />
+              ))}
+            </div>
+          </>
+        )}
+      </div>
+
+      {count > 1 && (
+        <div className="flex items-center gap-2 overflow-x-auto no-scrollbar mt-2.5 pb-0.5">
+          {slides.map((slide, idx) => (
+            <button
+              key={`${slide.url}-thumb-${idx}`}
+              type="button"
+              aria-label={`फ़ोटो ${idx + 1} देखें`}
+              onClick={() => setActiveIndex(idx)}
+              className={`relative w-20 h-12 rounded-lg overflow-hidden flex-shrink-0 border-2 transition cursor-pointer ${
+                idx === safeIndex
+                  ? "border-red-700 ring-2 ring-red-200 opacity-100"
+                  : "border-slate-200 opacity-70 hover:opacity-100"
+              }`}
+            >
+              <img
+                src={slide.url}
+                alt={slide.alt || `${title} ${idx + 1}`}
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {resolvedCaption && (
+        <figcaption className="text-xs text-slate-500 mt-2 italic">
+          {resolvedCaption}
+        </figcaption>
+      )}
+    </figure>
+  );
+}

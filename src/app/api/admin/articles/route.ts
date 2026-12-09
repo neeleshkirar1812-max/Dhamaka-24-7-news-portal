@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
 import { slugify } from "@/lib/slugify";
+import { GalleryImagesArraySchema, serializeGalleryImages } from "@/lib/article-gallery";
 
 const ArticleCreateSchema = z.object({
   title: z.string().min(1, "Title is required").max(300),
@@ -13,6 +14,7 @@ const ArticleCreateSchema = z.object({
   excerpt: z.string().max(600).optional().nullable(),
   content: z.string().min(1, "Content is required"),
   featuredImage: z.string().max(1000).optional().nullable(),
+  galleryImages: GalleryImagesArraySchema,
   imageCaption: z.string().max(400).optional().nullable(),
   imageAlt: z.string().max(250).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "UNPUBLISHED"]).default("DRAFT"),
@@ -107,6 +109,7 @@ export async function POST(req: Request) {
         excerpt: data.excerpt || null,
         content: cleanContent,
         featuredImage: data.featuredImage || null,
+        galleryImages: serializeGalleryImages(data.galleryImages),
         imageCaption: data.imageCaption || null,
         imageAlt: data.imageAlt || null,
         status: data.status,

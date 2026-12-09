@@ -1,0 +1,139 @@
+import { z } from "zod";
+
+export interface GallerySlide {
+  url: string;
+  caption?: string | null;
+  alt?: string | null;
+}
+
+export const GallerySlideInputSchema = z.union([
+  z.string().min(1).max(1000),
+  z.object({
+    url: z.string().min(1).max(1000),
+    caption: z.string().max(400).optional().nullable(),
+  }),
+]);
+
+export const GalleryImagesArraySchema = z
+  .array(GallerySlideInputSchema)
+  .max(12)
+  .optional()
+  .nullable();
+
+const MAX_GALLERY_SLIDES = 12;
+
+/**
+ * Validates that an image URL uses http(s) or a safe app-relative path (not protocol-relative //).
+ */
+export function isSafeImageUrl(raw: string | null | undefined): raw is string {
+  if (!raw || typeof raw !== "string") return false;
+  const trimmed = raw.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith("/") && !trimmed.startsWith("//")) return true;
+  try {
+    const u = new URL(trimmed);
+    return u.protocol === "http:" || u.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Parses serialized article gallery JSON (supports string[] or { url, caption }[]).
+ */
+export function parseGalleryImages(raw: string | null | undefined): GallerySlide[] {
+  if (!raw || typeof raw !== "string") return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set<string>();
+    const out: GallerySlide[] = [];
+
+    for (const item of parsed) {
+      const urlRaw = typeof item === "string" ? item : (item as { url?: unknown })?.url;
+      if (typeof urlRaw !== "string") continue;
+      const url = urlRaw.trim();
+      if (!isSafeImageUrl(url) || seen.has(url)) continue;
+      seen.add(url);
+
+      const captionRaw =
+        typeof item === "object" && item !== null
+          ? (item as { caption?: unknown }).caption
+          : undefined;
+      const caption =
+        typeof captionRaw === "string" && captionRaw.trim() ? captionRaw.trim() : null;
+
+      out.push({ url, caption });
+      if (out.length >= MAX_GALLERY_SLIDES) break;
+    }
+
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Normalizes and serializes gallery items for database storage; returns null when empty.
+ */
+export function serializeGalleryImages(
+  items:
+    | Array<string | { url: string; caption?: string | null }>
+    | null
+    | undefined
+): string | null {
+  if (!items || items.length === 0) return null;
+  const seen = new Set<string>();
+  const cleaned: Array<{ url: string; caption?: string }> = [];
+
+  for (const item of items) {
+    const rawUrl = typeof item === "string" ? item : item?.url;
+    if (!isSafeImageUrl(rawUrl)) continue;
+    const url = rawUrl.trim();
+    if (seen.has(url)) continue;
+    seen.add(url);
+
+    const rawCaption = typeof item === "object" && item !== null ? item.caption : undefined;
+    const caption = typeof rawCaption === "string" ? rawCaption.trim() : "";
+    cleaned.push(caption ? { url, caption } : { url });
+    if (cleaned.length >= MAX_GALLERY_SLIDES) break;
+  }
+
+  return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
+}
+
+/**
+ * Combines primary featuredImage and galleryImages into ordered unique slides for public rendering.
+ */
+export function buildArticlePhotoSlides(input: {
+  title: string;
+  featuredImage?: string | null;
+  galleryImages?: string | null;
+  imageCaption?: string | null;
+  imageAlt?: string | null;
+}): GallerySlide[] {
+  const slides: GallerySlide[] = [];
+  const seen = new Set<string>();
+
+  if (isSafeImageUrl(input.featuredImage)) {
+    const coverUrl = input.featuredImage.trim();
+    seen.add(coverUrl);
+    slides.push({
+      url: coverUrl,
+      caption: input.imageCaption?.trim() || null,
+      alt: input.imageAlt?.trim() || input.title,
+    });
+  }
+
+  for (const extra of parseGalleryImages(input.galleryImages)) {
+    if (seen.has(extra.url)) continue;
+    seen.add(extra.url);
+    slides.push({
+      url: extra.url,
+      caption: extra.caption ?? (input.imageCaption?.trim() || null),
+      alt: extra.caption || input.imageAlt?.trim() || input.title,
+    });
+  }
+
+  return slides;
+}

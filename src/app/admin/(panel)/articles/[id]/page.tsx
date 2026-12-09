@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { ArticleForm } from "@/components/admin/ArticleForm";
+import { parseGalleryImages } from "@/lib/article-gallery";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,10 @@ export default async function EditArticlePage({
           excerpt: article.excerpt ?? "",
           content: article.content,
           featuredImage: article.featuredImage ?? "",
+          galleryImages: parseGalleryImages(article.galleryImages).map((g) => ({
+            url: g.url,
+            caption: g.caption ?? "",
+          })),
           imageCaption: article.imageCaption ?? "",
           imageAlt: article.imageAlt ?? "",
           status: article.status as "DRAFT" | "PUBLISHED" | "UNPUBLISHED",

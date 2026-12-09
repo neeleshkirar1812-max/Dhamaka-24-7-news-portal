@@ -5,6 +5,7 @@ import { getAdminSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
 import { slugify } from "@/lib/slugify";
+import { GalleryImagesArraySchema, serializeGalleryImages } from "@/lib/article-gallery";
 
 const ArticlePatchSchema = z.object({
   title: z.string().min(1).max(300).optional(),
@@ -13,6 +14,7 @@ const ArticlePatchSchema = z.object({
   excerpt: z.string().max(600).optional().nullable(),
   content: z.string().min(1).optional(),
   featuredImage: z.string().max(1000).optional().nullable(),
+  galleryImages: GalleryImagesArraySchema,
   imageCaption: z.string().max(400).optional().nullable(),
   imageAlt: z.string().max(250).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "UNPUBLISHED"]).optional(),
@@ -94,6 +96,9 @@ export async function PATCH(
     if (data.excerpt !== undefined) updateData.excerpt = data.excerpt;
     if (data.content !== undefined) updateData.content = sanitizeArticleHtml(data.content);
     if (data.featuredImage !== undefined) updateData.featuredImage = data.featuredImage;
+    if (data.galleryImages !== undefined) {
+      updateData.galleryImages = serializeGalleryImages(data.galleryImages);
+    }
     if (data.imageCaption !== undefined) updateData.imageCaption = data.imageCaption;
     if (data.imageAlt !== undefined) updateData.imageAlt = data.imageAlt;
     if (data.isBreaking !== undefined) updateData.isBreaking = data.isBreaking;

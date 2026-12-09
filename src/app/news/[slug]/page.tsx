@@ -13,6 +13,8 @@ import { ShareButtons } from "@/components/public/ShareButtons";
 import { ViewTracker } from "@/components/public/ViewTracker";
 import { ArticleCard } from "@/components/public/ArticleCard";
 import { AdSlot } from "@/components/public/AdSlot";
+import { ArticlePhotoSlider } from "@/components/public/ArticlePhotoSlider";
+import { buildArticlePhotoSlides } from "@/lib/article-gallery";
 
 export const revalidate = 60;
 
@@ -97,13 +99,14 @@ export default async function ArticleDetailPage({
   const cleanHtml = sanitizeArticleHtml(article.content);
   const { part1, part2, part3 } = splitHtmlAtParagraphs(cleanHtml);
   const canonicalUrl = `${env.siteUrl}/news/${article.slug}`;
+  const photoSlides = buildArticlePhotoSlides(article);
 
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "NewsArticle",
     headline: article.title,
     description: article.metaDescription || article.excerpt || "",
-    image: article.featuredImage ? [article.featuredImage] : [],
+    image: photoSlides.map((s) => s.url),
     datePublished: (article.publishedAt ?? article.createdAt).toISOString(),
     dateModified: article.updatedAt.toISOString(),
     author: {
@@ -169,19 +172,13 @@ export default async function ArticleDetailPage({
               <ShareButtons title={article.title} url={canonicalUrl} />
             </div>
 
-            {article.featuredImage && (
-              <figure className="mt-5">
-                <img
-                  src={article.featuredImage}
-                  alt={article.imageAlt || article.title}
-                  className="w-full max-h-[460px] object-cover rounded-xl border border-slate-200"
-                />
-                {article.imageCaption && (
-                  <figcaption className="text-xs text-slate-500 mt-2 italic">
-                    {article.imageCaption}
-                  </figcaption>
-                )}
-              </figure>
+            {photoSlides.length > 0 && (
+              <ArticlePhotoSlider
+                variant="article"
+                title={article.title}
+                slides={photoSlides}
+                defaultCaption={article.imageCaption}
+              />
             )}
 
             {/* 30-second AI Summary Box */}
