@@ -8,11 +8,15 @@ export function LoadMoreFeed({
   initialArticles,
   totalCount,
   categorySlug,
+  excludeIds,
+  loadMoreLabel,
   betweenAdNode,
 }: {
   initialArticles: ArticleCardItem[];
   totalCount: number;
   categorySlug?: string;
+  excludeIds?: string[];
+  loadMoreLabel?: string;
   betweenAdNode?: React.ReactNode;
 }) {
   const [articles, setArticles] = useState<ArticleCardItem[]>(initialArticles);
@@ -28,11 +32,18 @@ export function LoadMoreFeed({
         limit: "10",
       });
       if (categorySlug) params.set("category", categorySlug);
+      if (excludeIds && excludeIds.length > 0) {
+        params.set("exclude", excludeIds.join(","));
+      }
 
       const res = await fetch(`/api/public/articles?${params.toString()}`);
       if (res.ok) {
         const data = await res.json();
-        setArticles((prev) => [...prev, ...(data.articles || [])]);
+        const incoming = (data.articles || []) as ArticleCardItem[];
+        setArticles((prev) => {
+          const seen = new Set(prev.map((p) => p.id));
+          return [...prev, ...incoming.filter((a) => !seen.has(a.id))];
+        });
       }
     } finally {
       setLoading(false);
@@ -59,7 +70,7 @@ export function LoadMoreFeed({
             className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-red-700 hover:bg-red-800 text-white text-sm font-semibold transition disabled:opacity-60 cursor-pointer"
           >
             {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-            {loading ? "लोड हो रहा है..." : "और खबरें देखें (Load More)"}
+            {loading ? "लोड हो रहा है..." : loadMoreLabel || "और खबरें देखें (Load More)"}
           </button>
         </div>
       )}

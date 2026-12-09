@@ -1,12 +1,17 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { PUBLIC_ARTICLE_WHERE } from "@/lib/news-queries";
+import { LATEST_ORDER, PUBLIC_ARTICLE_WHERE } from "@/lib/news-queries";
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const offset = Math.max(0, Number.parseInt(searchParams.get("offset") ?? "0", 10) || 0);
   const limit = Math.min(20, Math.max(1, Number.parseInt(searchParams.get("limit") ?? "10", 10) || 10));
   const categorySlug = searchParams.get("category");
+  const excludeIds = (searchParams.get("exclude") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .slice(0, 20);
 
   let categoryIds: string[] | undefined;
   if (categorySlug) {
@@ -23,8 +28,9 @@ export async function GET(req: Request) {
     where: {
       ...PUBLIC_ARTICLE_WHERE,
       ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
+      ...(excludeIds.length > 0 ? { id: { notIn: excludeIds } } : {}),
     },
-    orderBy: { publishedAt: "desc" },
+    orderBy: LATEST_ORDER,
     skip: offset,
     take: limit,
     select: {

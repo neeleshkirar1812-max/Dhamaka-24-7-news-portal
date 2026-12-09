@@ -2,37 +2,44 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight, Images, Pause, Play } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flame, Images, Pause, Play } from "lucide-react";
 import type { GallerySlide } from "@/lib/article-gallery";
 
-interface BaseSliderProps {
+export interface HeroNewsSlide {
+  id: string;
+  href: string;
+  title: string;
+  excerpt?: string | null;
+  categoryName: string;
+  timeText?: string;
+  imageUrl?: string | null;
+  imageAlt?: string | null;
+}
+
+interface ArticleVariantProps {
+  variant: "article";
   title: string;
   slides: GallerySlide[];
+  defaultCaption?: string | null;
   autoPlayMs?: number;
 }
 
-interface ArticleVariantProps extends BaseSliderProps {
-  variant: "article";
-  defaultCaption?: string | null;
-}
-
-interface HeroVariantProps extends BaseSliderProps {
+interface HeroNewsVariantProps {
   variant: "hero";
-  href: string;
-  categoryName: string;
-  excerpt?: string | null;
+  stories: HeroNewsSlide[];
+  autoPlayMs?: number;
 }
 
-type ArticlePhotoSliderProps = ArticleVariantProps | HeroVariantProps;
+type ArticlePhotoSliderProps = ArticleVariantProps | HeroNewsVariantProps;
 
 export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
-  const { title, slides, autoPlayMs = 4000, variant } = props;
+  const { variant, autoPlayMs = variant === "hero" ? 4500 : 4000 } = props;
   const [activeIndex, setActiveIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
-  const count = slides.length;
+  const count = variant === "hero" ? props.stories.length : props.slides.length;
   const safeIndex = count > 0 ? activeIndex % count : 0;
 
   useEffect(() => {
@@ -51,15 +58,13 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
     return () => clearInterval(timer);
   }, [count, hovered, userPaused, autoPlayMs]);
 
-  if (count === 0 && variant === "article") return null;
+  if (count === 0) return null;
 
   function goPrev() {
-    if (count === 0) return;
     setActiveIndex((prev) => (prev - 1 + count) % count);
   }
 
   function goNext() {
-    if (count === 0) return;
     setActiveIndex((prev) => (prev + 1) % count);
   }
 
@@ -77,51 +82,90 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
     else goPrev();
   }
 
-  const activeSlide = slides[safeIndex];
-
   if (variant === "hero") {
+    const stories = props.stories;
+
     return (
       <div
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="lg:col-span-7 group relative rounded-xl overflow-clip bg-slate-900 min-h-[300px] sm:min-h-[380px] flex items-end shadow-md"
+        className="lg:col-span-7 group relative rounded-xl overflow-clip bg-slate-900 min-h-[320px] sm:min-h-[390px] shadow-md"
       >
-        {/* Sliding Photo Track (isolated inside non-scrolling clip box) */}
-        <div className="absolute inset-0 overflow-clip pointer-events-none">
+        {/* Multi-News Auto-Scrolling Track */}
+        <div className="absolute inset-0 overflow-clip">
           <div
             className="flex h-full w-full transition-transform duration-500 ease-out"
             style={{ transform: `translateX(-${safeIndex * 100}%)` }}
           >
-            {slides.map((slide, idx) => (
-              <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0 relative overflow-clip">
-                <img
-                  src={slide.url}
-                  alt={slide.alt || title}
-                  loading={idx === 0 ? "eager" : "lazy"}
-                  className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500"
-                />
-              </div>
-            ))}
+            {stories.map((story, idx) => {
+              const HeadingTag = idx === 0 ? "h1" : "h2";
+              const isCurrent = idx === safeIndex;
+
+              return (
+                <Link
+                  key={story.id}
+                  href={story.href}
+                  tabIndex={isCurrent ? 0 : -1}
+                  aria-hidden={!isCurrent}
+                  className="w-full h-full flex-shrink-0 relative overflow-clip flex items-end group/slide"
+                >
+                  {story.imageUrl ? (
+                    <img
+                      src={story.imageUrl}
+                      alt={story.imageAlt || story.title}
+                      loading={idx === 0 ? "eager" : "lazy"}
+                      className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover/slide:scale-105 transition duration-500"
+                    />
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-red-950 via-slate-900 to-slate-950 flex items-center justify-center">
+                      <span className="text-5xl sm:text-6xl font-black tracking-tight text-white/10 select-none">
+                        धमाका 24*7
+                      </span>
+                    </div>
+                  )}
+
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/45 to-black/15 pointer-events-none" />
+
+                  <div className="relative z-10 p-5 sm:p-7 pb-11 sm:pb-10 text-white max-w-full">
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <span className="inline-block px-2.5 py-0.5 rounded bg-red-700 text-xs font-bold">
+                        {story.categoryName}
+                      </span>
+                      {story.timeText && (
+                        <span
+                          suppressHydrationWarning
+                          className="text-[11px] font-medium text-slate-200 bg-black/45 px-2 py-0.5 rounded"
+                        >
+                          {story.timeText}
+                        </span>
+                      )}
+                    </div>
+                    <HeadingTag className="text-xl sm:text-3xl font-extrabold leading-snug group-hover/slide:text-red-200 transition line-clamp-3">
+                      {story.title}
+                    </HeadingTag>
+                    {story.excerpt && (
+                      <p className="text-xs sm:text-sm text-slate-200 mt-2 line-clamp-2">
+                        {story.excerpt}
+                      </p>
+                    )}
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </div>
 
-        {/* Readability Gradient */}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-transparent pointer-events-none" />
-
-        {/* Clickable Overlay Link */}
-        <Link
-          href={props.href}
-          aria-label={title}
-          className="absolute inset-0 z-10"
-        />
-
-        {/* Hero Gallery Controls */}
+        {/* Multi-News Scroller Controls */}
         {count > 1 && (
           <>
+            <div className="absolute top-3 left-3 z-20 inline-flex items-center gap-1 bg-red-700/90 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-xs pointer-events-none">
+              <Flame className="w-3.5 h-3.5" />
+              <span>प्रमुख खबरें</span>
+            </div>
+
             <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5 bg-black/65 backdrop-blur-xs text-white text-[11px] font-semibold px-2.5 py-1 rounded-full">
-              <Images className="w-3.5 h-3.5 text-red-400" />
               <span>
                 {safeIndex + 1} / {count}
               </span>
@@ -137,7 +181,7 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
 
             <button
               type="button"
-              aria-label="पिछली तस्वीर (Previous)"
+              aria-label="पिछली खबर (Previous News)"
               onClick={goPrev}
               className="absolute left-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
             >
@@ -145,19 +189,19 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
             </button>
             <button
               type="button"
-              aria-label="अगली तस्वीर (Next)"
+              aria-label="अगली खबर (Next News)"
               onClick={goNext}
               className="absolute right-3 top-1/2 -translate-y-1/2 z-20 w-8 h-8 rounded-full bg-black/55 hover:bg-red-700 text-white flex items-center justify-center opacity-85 sm:opacity-0 sm:group-hover:opacity-100 transition cursor-pointer"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
 
-            <div className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 bg-black/45 px-2 py-1 rounded-full">
-              {slides.map((slide, idx) => (
+            <div className="absolute bottom-3 right-4 z-20 flex items-center gap-1.5 bg-black/50 backdrop-blur-xs px-2.5 py-1 rounded-full">
+              {stories.map((story, idx) => (
                 <button
-                  key={`${slide.url}-dot-${idx}`}
+                  key={`${story.id}-dot-${idx}`}
                   type="button"
-                  aria-label={`Slide ${idx + 1}`}
+                  aria-label={`खबर ${idx + 1}: ${story.title}`}
                   onClick={() => setActiveIndex(idx)}
                   className={`h-1.5 rounded-full transition-all cursor-pointer ${
                     idx === safeIndex ? "w-5 bg-white" : "w-1.5 bg-white/55 hover:bg-white/80"
@@ -167,26 +211,13 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
             </div>
           </>
         )}
-
-        {/* Headline & Excerpt */}
-        <div className="relative z-10 pointer-events-none p-5 sm:p-7 text-white max-w-full">
-          <span className="inline-block px-2.5 py-0.5 rounded bg-red-700 text-xs font-bold mb-2">
-            {props.categoryName}
-          </span>
-          <h1 className="text-xl sm:text-3xl font-extrabold leading-snug group-hover:text-red-200 transition">
-            {title}
-          </h1>
-          {props.excerpt && (
-            <p className="text-xs sm:text-sm text-slate-200 mt-2 line-clamp-2">
-              {props.excerpt}
-            </p>
-          )}
-        </div>
       </div>
     );
   }
 
-  // Article Detail Photo Scroller Variant
+  // Article Detail Photo Gallery Scroller Variant
+  const slides = props.slides;
+  const activeSlide = slides[safeIndex];
   const resolvedCaption = activeSlide.caption || props.defaultCaption || null;
 
   return (
@@ -207,7 +238,7 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
               <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0">
                 <img
                   src={slide.url}
-                  alt={slide.alt || title}
+                  alt={slide.alt || props.title}
                   loading={idx === 0 ? "eager" : "lazy"}
                   className="w-full h-full object-cover"
                 />
@@ -283,7 +314,7 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
             >
               <img
                 src={slide.url}
-                alt={slide.alt || `${title} ${idx + 1}`}
+                alt={slide.alt || `${props.title} ${idx + 1}`}
                 loading="lazy"
                 className="w-full h-full object-cover"
               />

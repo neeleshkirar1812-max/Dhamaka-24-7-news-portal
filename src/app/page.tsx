@@ -1,8 +1,11 @@
 import Link from "next/link";
-import { Flame, TrendingUp, MapPin } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { Flame, TrendingUp, MapPin, Search } from "lucide-react";
 import { publishScheduledArticles } from "@/lib/scheduler";
-import { PUBLIC_ARTICLE_WHERE, formatTimeAgo } from "@/lib/news-queries";
+import {
+  formatTimeAgo,
+  getHomepageFeedData,
+  getTrendingArticles,
+} from "@/lib/news-queries";
 import { SiteHeader } from "@/components/public/SiteHeader";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { ArticleCard } from "@/components/public/ArticleCard";
@@ -16,62 +19,34 @@ export const revalidate = 60;
 export default async function HomePage() {
   await publishScheduledArticles().catch(() => {});
 
-  const [featuredRaw, latestArticles, totalCount, trendingArticles, cityCategories] =
-    await Promise.all([
-      prisma.article.findMany({
-        where: { ...PUBLIC_ARTICLE_WHERE, isFeatured: true },
-        orderBy: { publishedAt: "desc" },
-        take: 5,
-        include: { category: { select: { name: true, slug: true } } },
-      }),
-      prisma.article.findMany({
-        where: PUBLIC_ARTICLE_WHERE,
-        orderBy: { publishedAt: "desc" },
-        take: 10,
-        include: { category: { select: { name: true, slug: true } } },
-      }),
-      prisma.article.count({ where: PUBLIC_ARTICLE_WHERE }),
-      prisma.article.findMany({
-        where: PUBLIC_ARTICLE_WHERE,
-        orderBy: [{ views: "desc" }, { publishedAt: "desc" }],
-        take: 6,
-        include: { category: { select: { name: true, slug: true } } },
-      }),
-      prisma.category.findMany({
-        where: { slug: { in: ["bhopal", "indore", "gwalior", "jabalpur", "ujjain"] } },
-        orderBy: { order: "asc" },
-        include: {
-          articles: {
-            where: PUBLIC_ARTICLE_WHERE,
-            orderBy: { publishedAt: "desc" },
-            take: 4,
-            include: { category: { select: { name: true, slug: true } } },
-          },
-        },
-      }),
-    ]);
+  const [
+    { heroPool, sideStories, heroIds, initialFeed, feedTotalCount, hasOlderHidden, cityCategories },
+    trendingArticles,
+  ] = await Promise.all([getHomepageFeedData(), getTrendingArticles(6)]);
 
-  const heroPool = featuredRaw.length >= 5 ? featuredRaw : latestArticles.slice(0, 5);
-  const leadStory = heroPool[0];
-  const leadSlides = leadStory ? buildArticlePhotoSlides(leadStory) : [];
-  const sideStories = heroPool.slice(1, 5);
+  const heroStories = heroPool.map((story) => {
+    const firstSlide = buildArticlePhotoSlides(story)[0];
+    return {
+      id: story.id,
+      href: `/news/${story.slug}`,
+      title: story.title,
+      excerpt: story.excerpt,
+      categoryName: story.category.name,
+      timeText: formatTimeAgo(story.publishedAt ?? story.createdAt),
+      imageUrl: firstSlide?.url ?? null,
+      imageAlt: firstSlide?.alt ?? story.title,
+    };
+  });
 
   return (
     <div className="min-h-screen flex flex-col">
       <SiteHeader />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 space-y-8">
-        {/* Hero Section: 1 Lead + 4 Side Stories */}
-        {leadStory && (
+        {/* Hero Section: Multi-News Auto-Scroller (Left) + Side Stories (Right) */}
+        {heroStories.length > 0 && (
           <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <ArticlePhotoSlider
-              variant="hero"
-              title={leadStory.title}
-              slides={leadSlides}
-              href={`/news/${leadStory.slug}`}
-              categoryName={leadStory.category.name}
-              excerpt={leadStory.excerpt}
-            />
+            <ArticlePhotoSlider variant="hero" stories={heroStories} />
 
             <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3">
               {sideStories.map((story) => (
@@ -94,7 +69,7 @@ export default async function HomePage() {
                     <h2 className="text-sm font-bold text-slate-900 group-hover:text-red-700 line-clamp-2 leading-snug">
                       {story.title}
                     </h2>
-                    <span className="text-[11px] text-slate-500">
+                    <span suppressHydrationWarning className="text-[11px] text-slate-500">
                       {formatTimeAgo(story.publishedAt ?? story.createdAt)}
                     </span>
                   </div>
@@ -113,11 +88,24 @@ export default async function HomePage() {
                 <Flame className="w-5 h-5 text-red-700" />
                 ताजा खबरें (Latest News)
               </h2>
+              <Link
+                href="/search"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
+              >
+                <Search className="w-3.5 h-3.5" />
+                पुरानी खबरें खोजें
+              </Link>
             </div>
 
             <LoadMoreFeed
-              initialArticles={latestArticles}
-              totalCount={totalCount}
+              initialArticles={initialFeed}
+              totalCount={feedTotalCount}
+              excludeIds={heroIds}
+              loadMoreLabel={
+                hasOlderHidden
+                  ? "पुरानी व अन्य खबरें देखें (Archive / Load More)"
+                  : "और खबरें देखें (Load More)"
+              }
               betweenAdNode={<AdSlot placement="list-between" />}
             />
           </div>

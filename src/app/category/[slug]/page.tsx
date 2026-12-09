@@ -3,7 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrendingUp } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { PUBLIC_ARTICLE_WHERE } from "@/lib/news-queries";
+import {
+  LATEST_ORDER,
+  PUBLIC_ARTICLE_WHERE,
+  getTrendingArticles,
+} from "@/lib/news-queries";
 import { SiteHeader } from "@/components/public/SiteHeader";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { ArticleCard } from "@/components/public/ArticleCard";
@@ -47,19 +51,14 @@ export default async function CategoryPage({
   const [articles, totalCount, trending] = await Promise.all([
     prisma.article.findMany({
       where: { ...PUBLIC_ARTICLE_WHERE, categoryId: { in: categoryIds } },
-      orderBy: { publishedAt: "desc" },
+      orderBy: LATEST_ORDER,
       take: 10,
       include: { category: { select: { name: true, slug: true } } },
     }),
     prisma.article.count({
       where: { ...PUBLIC_ARTICLE_WHERE, categoryId: { in: categoryIds } },
     }),
-    prisma.article.findMany({
-      where: PUBLIC_ARTICLE_WHERE,
-      orderBy: { views: "desc" },
-      take: 6,
-      include: { category: { select: { name: true, slug: true } } },
-    }),
+    getTrendingArticles(6),
   ]);
 
   return (

@@ -4,7 +4,12 @@ import { notFound } from "next/navigation";
 import { Calendar, User, TrendingUp, ShieldCheck, AlertTriangle, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
-import { PUBLIC_ARTICLE_WHERE, splitHtmlAtParagraphs } from "@/lib/news-queries";
+import {
+  LATEST_ORDER,
+  PUBLIC_ARTICLE_WHERE,
+  getTrendingArticles,
+  splitHtmlAtParagraphs,
+} from "@/lib/news-queries";
 import { sanitizeArticleHtml } from "@/lib/sanitize";
 import { SiteHeader } from "@/components/public/SiteHeader";
 import { SiteFooter } from "@/components/public/SiteFooter";
@@ -84,16 +89,11 @@ export default async function ArticleDetailPage({
         categoryId: article.categoryId,
         id: { not: article.id },
       },
-      orderBy: { publishedAt: "desc" },
+      orderBy: LATEST_ORDER,
       take: 4,
       include: { category: { select: { name: true, slug: true } } },
     }),
-    prisma.article.findMany({
-      where: PUBLIC_ARTICLE_WHERE,
-      orderBy: { views: "desc" },
-      take: 5,
-      include: { category: { select: { name: true, slug: true } } },
-    }),
+    getTrendingArticles(5),
   ]);
 
   const cleanHtml = sanitizeArticleHtml(article.content);
