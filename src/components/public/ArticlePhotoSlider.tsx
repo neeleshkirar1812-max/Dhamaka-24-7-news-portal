@@ -86,23 +86,25 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
         onMouseLeave={() => setHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="lg:col-span-7 group relative rounded-xl overflow-hidden bg-slate-900 min-h-[300px] sm:min-h-[380px] flex items-end shadow-md"
+        className="lg:col-span-7 group relative rounded-xl overflow-clip bg-slate-900 min-h-[300px] sm:min-h-[380px] flex items-end shadow-md"
       >
-        {/* Sliding Photo Track */}
-        <div
-          className="absolute inset-0 flex h-full transition-transform duration-500 ease-out"
-          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
-        >
-          {slides.map((slide, idx) => (
-            <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0 relative">
-              <img
-                src={slide.url}
-                alt={slide.alt || title}
-                loading={idx === 0 ? "eager" : "lazy"}
-                className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500"
-              />
-            </div>
-          ))}
+        {/* Sliding Photo Track (isolated inside non-scrolling clip box) */}
+        <div className="absolute inset-0 overflow-clip pointer-events-none">
+          <div
+            className="flex h-full w-full transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+          >
+            {slides.map((slide, idx) => (
+              <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0 relative overflow-clip">
+                <img
+                  src={slide.url}
+                  alt={slide.alt || title}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  className="w-full h-full object-cover opacity-85 group-hover:scale-105 transition duration-500"
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         {/* Readability Gradient */}
@@ -194,22 +196,24 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
         onMouseLeave={() => setHovered(false)}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950 aspect-video max-h-[460px] w-full group"
+        className="relative overflow-clip rounded-xl border border-slate-200 bg-slate-950 aspect-video max-h-[460px] w-full group"
       >
-        <div
-          className="flex h-full w-full transition-transform duration-500 ease-out"
-          style={{ transform: `translateX(-${safeIndex * 100}%)` }}
-        >
-          {slides.map((slide, idx) => (
-            <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0">
-              <img
-                src={slide.url}
-                alt={slide.alt || title}
-                loading={idx === 0 ? "eager" : "lazy"}
-                className="w-full h-full object-cover"
-              />
-            </div>
-          ))}
+        <div className="absolute inset-0 overflow-clip pointer-events-none">
+          <div
+            className="flex h-full w-full transition-transform duration-500 ease-out"
+            style={{ transform: `translateX(-${safeIndex * 100}%)` }}
+          >
+            {slides.map((slide, idx) => (
+              <div key={`${slide.url}-${idx}`} className="w-full h-full flex-shrink-0">
+                <img
+                  src={slide.url}
+                  alt={slide.alt || title}
+                  loading={idx === 0 ? "eager" : "lazy"}
+                  className="w-full h-full object-cover"
+                />
+              </div>
+            ))}
+          </div>
         </div>
 
         {count > 1 && (
