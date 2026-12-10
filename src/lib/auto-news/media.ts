@@ -172,7 +172,8 @@ export function extractMediaFromHtml(
       prop === "og:video:secure_url" ||
       prop === "og:video:url" ||
       prop === "og:video" ||
-      prop === "twitter:player:stream"
+      prop === "twitter:player:stream" ||
+      (prop === "twitter:player" && Boolean(parseRenderableVideo(abs)))
     ) {
       if (!TRACKER_OR_STREAM_VIDEO_RE.test(abs)) videos.add(abs);
     }
@@ -222,20 +223,44 @@ export function extractMediaFromHtml(
     // Native <video> and <source> tags inside article body
     const videoSrcTags = cleanScope.match(/<(?:video|source)\b[^>]+>/gi) ?? [];
     for (const tag of videoSrcTags) {
-      const rawSrc = extractAttr(tag, "src") || extractAttr(tag, "data-src");
+      const rawSrc =
+        extractAttr(tag, "src") ||
+        extractAttr(tag, "data-src") ||
+        extractAttr(tag, "data-lazy-src");
       if (!rawSrc) continue;
       const abs = resolveAbsoluteUrl(rawSrc, pageUrl);
       if (abs && !TRACKER_OR_STREAM_VIDEO_RE.test(abs)) videos.add(abs);
     }
 
-    // Story-embedded YouTube/Vimeo iframes inside article body
-    const iframes = cleanScope.match(/<iframe\b[^>]+>/gi) ?? [];
+    // Story-embedded YouTube/Vimeo iframes & links inside article body
+    const iframes = cleanScope.match(/<(?:iframe|lite-youtube|amp-youtube)\b[^>]+>/gi) ?? [];
     for (const tag of iframes) {
-      const rawSrc = extractAttr(tag, "src") || extractAttr(tag, "data-src");
-      if (!rawSrc) continue;
-      const abs = resolveAbsoluteUrl(rawSrc, pageUrl);
-      if (abs && !TRACKER_OR_STREAM_VIDEO_RE.test(abs) && parseRenderableVideo(abs)) {
-        videos.add(abs);
+      const rawSrc =
+        extractAttr(tag, "src") ||
+        extractAttr(tag, "data-src") ||
+        extractAttr(tag, "data-lazy-src");
+      const ytId = extractAttr(tag, "videoid") || extractAttr(tag, "data-videoid");
+      const resolvedCandidate = rawSrc
+        ? resolveAbsoluteUrl(rawSrc, pageUrl)
+        : ytId && /^[A-Za-z0-9_-]{6,20}$/.test(ytId)
+          ? `https://www.youtube.com/embed/${ytId}`
+          : null;
+      if (
+        resolvedCandidate &&
+        !TRACKER_OR_STREAM_VIDEO_RE.test(resolvedCandidate) &&
+        parseRenderableVideo(resolvedCandidate)
+      ) {
+        videos.add(resolvedCandidate);
+      }
+    }
+
+    const directEmbedMatches =
+      cleanScope.match(
+        /https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/|player\.vimeo\.com\/video\/)[A-Za-z0-9_-]{6,}/gi
+      ) ?? [];
+    for (const rawEmbed of directEmbedMatches.slice(0, 4)) {
+      if (!TRACKER_OR_STREAM_VIDEO_RE.test(rawEmbed) && parseRenderableVideo(rawEmbed)) {
+        videos.add(rawEmbed);
       }
     }
   }

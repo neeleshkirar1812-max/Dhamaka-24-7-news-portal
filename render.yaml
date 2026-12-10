@@ -39,7 +39,7 @@ services:
       - key: AI_PROVIDER
         value: auto
       - key: AI_DAILY_LIMIT
-        value: "200"
+        value: "2000"
       - key: ADSENSE_CLIENT_ID
         sync: false
       - key: STORAGE_PROVIDER

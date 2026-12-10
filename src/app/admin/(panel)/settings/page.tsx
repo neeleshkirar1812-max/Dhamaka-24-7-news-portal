@@ -15,7 +15,7 @@ export default function AdminSettingsPage() {
     defaultMetaTitle: "",
     defaultMetaDescription: "",
     aiEnabled: "true",
-    aiDailyLimit: "200",
+    aiDailyLimit: "2000",
   });
   const [aiStatus, setAiStatus] = useState<{
     configured: boolean;

@@ -259,28 +259,42 @@ export async function aiFactCheckAndWriteNews(ctx: AutoNewsCandidateContext) {
     useSearch: ctx.relatedReports.length === 0,
   });
 
-  const safeSlug = slugify(result.slug || result.title) || `news-${Date.now()}`;
+  const rawHtml = /<[a-z][\s\S]*>/i.test(result.contentHtml)
+    ? result.contentHtml
+    : `<p>${result.contentHtml}</p>`;
+  const cleanHtml = sanitizeArticleHtml(rawHtml);
+  const plainBody = stripHtml(cleanHtml);
+  const resolvedTitle = result.title.trim().slice(0, 220);
+  const resolvedExcerpt = (result.excerpt || plainBody || resolvedTitle).trim().slice(0, 420);
+  const resolvedBullets =
+    result.aiSummaryBullets.length > 0
+      ? result.aiSummaryBullets.slice(0, 4)
+      : [resolvedTitle, resolvedExcerpt.slice(0, 160)].filter(Boolean);
+  const resolvedTags =
+    result.tags.length > 0 ? result.tags.slice(0, 8) : [ctx.regionName, "ताजा खबर"];
+  const safeSlug = slugify(result.slug || resolvedTitle) || `news-${Date.now()}`;
   const safeSources = result.verifiedSources
     .filter((s) => /^https?:\/\//i.test(s.url.trim()))
-    .map((s) => ({ ...s, url: s.url.trim() }))
+    .map((s) => ({
+      publisher: s.publisher.slice(0, 120),
+      title: (s.title || resolvedTitle).slice(0, 260),
+      url: s.url.trim(),
+    }))
     .slice(0, 6);
 
   return {
     ...result,
-    title: result.title.trim().slice(0, 220),
+    title: resolvedTitle,
     subtitle: result.subtitle ? result.subtitle.trim().slice(0, 300) : null,
-    excerpt: result.excerpt.trim().slice(0, 420),
+    excerpt: resolvedExcerpt,
     factCheckNotes: result.factCheckNotes.trim().slice(0, 500),
-    metaTitle: result.metaTitle.trim().slice(0, 70),
-    metaDescription: result.metaDescription.trim().slice(0, 165),
-    tags: result.tags.slice(0, 8),
+    metaTitle: (result.metaTitle || resolvedTitle).trim().slice(0, 70),
+    metaDescription: (result.metaDescription || resolvedExcerpt).trim().slice(0, 165),
+    tags: resolvedTags,
     confidence: Math.round(result.confidence),
     slug: safeSlug,
-    contentHtml: sanitizeArticleHtml(result.contentHtml),
-    aiSummaryText: result.aiSummaryBullets
-      .slice(0, 4)
-      .map((b) => `• ${stripHtml(b)}`)
-      .join("\n"),
+    contentHtml: cleanHtml,
+    aiSummaryText: resolvedBullets.map((b) => `• ${stripHtml(b)}`).join("\n"),
     verifiedSources: safeSources,
   };
 }

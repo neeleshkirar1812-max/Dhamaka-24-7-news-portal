@@ -149,6 +149,46 @@ async function assertAiReady() {
   return { ...status, apiKey: resolved.apiKey };
 }
 
+function repairJsonString(raw: string): string {
+  let out = "";
+  let inString = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (escaped) {
+      out += ch;
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\" && inString) {
+      out += ch;
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      out += ch;
+      continue;
+    }
+    if (inString) {
+      if (ch === "\n") {
+        out += "\\n";
+        continue;
+      }
+      if (ch === "\r") {
+        out += "\\r";
+        continue;
+      }
+      if (ch === "\t") {
+        out += "\\t";
+        continue;
+      }
+    }
+    out += ch;
+  }
+  return out.replace(/,\s*([}\]])/g, "$1");
+}
+
 function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
@@ -159,6 +199,16 @@ function extractJsonText(raw: string): string {
     return candidate.slice(firstBrace, lastBrace + 1);
   }
   return candidate;
+}
+
+function parseJsonWithRepair(raw: string): unknown {
+  const slice = extractJsonText(raw);
+  try {
+    return JSON.parse(slice);
+  } catch {
+    const repaired = repairJsonString(slice);
+    return JSON.parse(repaired);
+  }
 }
 
 function detectMimeType(urlOrPath: string): "image/jpeg" | "image/png" | "image/webp" {
@@ -294,12 +344,16 @@ async function callGeminiText({
   const textModels = Array.from(
     new Set([model, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-flash-lite-latest"])
   );
-  const candidates: Array<{ model: string; withSearch: boolean }> = useSearch
+  const candidates: Array<{ model: string; withSearch: boolean; useJsonMime: boolean }> = useSearch
     ? [
-        ...searchModels.map((m) => ({ model: m, withSearch: true })),
-        ...textModels.map((m) => ({ model: m, withSearch: false })),
+        ...searchModels.map((m) => ({ model: m, withSearch: true, useJsonMime: false })),
+        ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
+        { model: textModels[0], withSearch: false, useJsonMime: false },
       ]
-    : textModels.map((m) => ({ model: m, withSearch: false }));
+    : [
+        ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
+        { model: textModels[0], withSearch: false, useJsonMime: false },
+      ];
 
   let lastErr: unknown;
   for (const candidate of candidates) {
@@ -309,7 +363,11 @@ async function callGeminiText({
           model: candidate.model,
           system_instruction: system,
           input,
-          ...(candidate.withSearch ? { tools: [{ type: "google_search" as const }] } : {}),
+          ...(candidate.withSearch
+            ? { tools: [{ type: "google_search" as const }] }
+            : candidate.useJsonMime
+              ? { response_mime_type: "application/json" }
+              : {}),
           generation_config: {
             max_output_tokens: maxTokens,
           },
@@ -479,12 +537,12 @@ export async function callAiStructured<T>({
 
   const firstRaw = await invoke();
   try {
-    const parsed = JSON.parse(extractJsonText(firstRaw));
+    const parsed = parseJsonWithRepair(firstRaw);
     return schema.parse(parsed);
   } catch {
     const retryRaw = await invoke(firstRaw);
     try {
-      const parsed = JSON.parse(extractJsonText(retryRaw));
+      const parsed = parseJsonWithRepair(retryRaw);
       return schema.parse(parsed);
     } catch {
       throw new AiServiceError("AI returned an invalid structured response.", "PARSE_ERROR", 502);

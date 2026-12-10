@@ -32,7 +32,7 @@ export const env = {
   aiProvider: (process.env.AI_PROVIDER ?? "auto") as "auto" | "gemini" | "anthropic",
   aiModel: process.env.AI_MODEL || "claude-sonnet-5-5",
   geminiModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-  aiDailyLimit: Math.max(1, Number.parseInt(process.env.AI_DAILY_LIMIT ?? "200", 10) || 200),
+  aiDailyLimit: Math.max(1, Number.parseInt(process.env.AI_DAILY_LIMIT ?? "2000", 10) || 2000),
   storageProvider: (process.env.STORAGE_PROVIDER ?? "local") as "local" | "cloudinary" | "s3",
   cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME ?? "",
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY ?? "",

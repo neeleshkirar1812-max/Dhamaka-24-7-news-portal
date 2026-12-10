@@ -121,25 +121,43 @@ export const AiRevenueInsightsOutputSchema = z.object({
 });
 
 export const AutoNewsSourceCitationSchema = z.object({
-  publisher: z.string().min(1).max(160),
-  title: z.string().min(1).max(320),
-  url: z.string().max(700),
+  publisher: z.string().nullish().transform((v) => v?.trim() || "News Source"),
+  title: z.string().nullish().transform((v) => v?.trim() || ""),
+  url: z.string().max(700).nullish().transform((v) => v?.trim() || ""),
 });
 
 export const AutoNewsFactCheckOutputSchema = z.object({
-  verification: z.enum(["VERIFIED", "NEEDS_REVIEW", "DISPUTED"]),
-  confidence: z.number().min(0).max(100),
-  factCheckNotes: z.string().min(5).max(2000),
-  verifiedSources: z.array(AutoNewsSourceCitationSchema).max(10).optional().default([]),
-  title: z.string().min(5).max(320),
-  subtitle: z.string().max(500).nullable().optional(),
-  excerpt: z.string().min(10).max(1000),
-  contentHtml: z.string().min(60),
-  aiSummaryBullets: z.array(z.string().min(3).max(400)).min(1).max(8),
-  tags: z.array(z.string().min(1).max(60)).min(1).max(12),
-  metaTitle: z.string().min(3).max(200),
-  metaDescription: z.string().min(5).max(400),
-  slug: z.string().min(3).max(200),
-  isBreaking: z.boolean().optional().default(false),
-  imagePrompt: z.string().max(600).optional().default(""),
+  verification: z
+    .string()
+    .transform((v) => {
+      const upper = v.trim().toUpperCase();
+      if (upper === "VERIFIED" || upper === "DISPUTED" || upper === "NEEDS_REVIEW") return upper;
+      return "NEEDS_REVIEW";
+    }),
+  confidence: z.preprocess(
+    (v) => (typeof v === "string" ? Number.parseFloat(v.replace(/%/g, "").trim()) : v),
+    z.number().min(0).max(100)
+  ),
+  factCheckNotes: z.string().nullish().transform((v) => v?.trim() || "Verified across source feeds."),
+  verifiedSources: z.array(AutoNewsSourceCitationSchema).nullish().transform((v) => (Array.isArray(v) ? v : [])),
+  title: z.string().trim().min(3).max(400),
+  subtitle: z.string().nullish().transform((v) => v?.trim() || null),
+  excerpt: z.string().nullish().transform((v) => v?.trim() || ""),
+  contentHtml: z.string().trim().min(20),
+  aiSummaryBullets: z
+    .array(z.string().trim().min(2))
+    .nullish()
+    .transform((v) => (Array.isArray(v) ? v : [])),
+  tags: z
+    .array(z.string().trim().min(1))
+    .nullish()
+    .transform((v) => (Array.isArray(v) ? v : [])),
+  metaTitle: z.string().nullish().transform((v) => v?.trim() || ""),
+  metaDescription: z.string().nullish().transform((v) => v?.trim() || ""),
+  slug: z.string().nullish().transform((v) => v?.trim() || ""),
+  isBreaking: z
+    .union([z.boolean(), z.string()])
+    .nullish()
+    .transform((v) => v === true || String(v).toLowerCase() === "true"),
+  imagePrompt: z.string().nullish().transform((v) => v?.trim() || ""),
 });

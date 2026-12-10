@@ -161,7 +161,7 @@ export async function getAutoNewsConfig(): Promise<AutoNewsConfig> {
  */
 export async function ensureDefaultAutoNewsTopics(): Promise<void> {
   const seeded = await prisma.setting.findUnique({ where: { key: "autoNewsDefaultsSeeded" } });
-  if (seeded?.value === "v4") return;
+  if (seeded?.value === "v5") return;
 
   const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
   if (categories.length === 0) return;
@@ -195,7 +195,7 @@ export async function ensureDefaultAutoNewsTopics(): Promise<void> {
     });
   }
 
-  // Upgrade schedule & bulk defaults across all listed sections and cities
+  // Upgrade schedule, bulk scan count, and daily AI call ceiling for continuous 10-min scanning
   await prisma.setting.upsert({
     where: { key: "autoNewsIntervalMinutes" },
     update: { value: "10" },
@@ -206,10 +206,19 @@ export async function ensureDefaultAutoNewsTopics(): Promise<void> {
     update: { value: "40" },
     create: { key: "autoNewsMaxPerRun", value: "40" },
   });
+  const currentLimit = await prisma.setting.findUnique({ where: { key: "aiDailyLimit" } });
+  const parsedLimit = Number.parseInt(currentLimit?.value ?? "", 10);
+  if (!Number.isFinite(parsedLimit) || parsedLimit <= 200) {
+    await prisma.setting.upsert({
+      where: { key: "aiDailyLimit" },
+      update: { value: "2000" },
+      create: { key: "aiDailyLimit", value: "2000" },
+    });
+  }
   await prisma.setting.upsert({
     where: { key: "autoNewsDefaultsSeeded" },
-    update: { value: "v4" },
-    create: { key: "autoNewsDefaultsSeeded", value: "v4" },
+    update: { value: "v5" },
+    create: { key: "autoNewsDefaultsSeeded", value: "v5" },
   });
 }
 
