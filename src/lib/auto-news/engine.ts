@@ -233,7 +233,7 @@ export async function runAutoNewsCycle(
   try {
     const startMs = Date.now();
     const softDeadlineMs =
-      options.trigger === "daemon" || options.trigger === "scheduler" ? 240_000 : 62_000;
+      options.trigger === "daemon" || options.trigger === "scheduler" ? 240_000 : 35_000;
 
     const topics = options.topicId
       ? await prisma.autoNewsTopic.findMany({

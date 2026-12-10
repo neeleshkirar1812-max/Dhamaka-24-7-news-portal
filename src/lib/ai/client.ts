@@ -340,15 +340,12 @@ async function callGeminiText({
     }
   }
 
-  const searchModels = Array.from(new Set([model, "gemini-4-hydrogen"]));
-  const textModels = Array.from(
-    new Set([model, "gemini-3.5-flash-lite", "gemini-4-hydrogen", "gemini-flash-lite-latest"])
-  );
+  const searchModels = Array.from(new Set([model, "gemini-3.5-flash-lite"]));
+  const textModels = Array.from(new Set([model, "gemini-3.5-flash-lite", "gemini-4-hydrogen"]));
   const candidates: Array<{ model: string; withSearch: boolean; useJsonMime: boolean }> = useSearch
     ? [
         ...searchModels.map((m) => ({ model: m, withSearch: true, useJsonMime: false })),
         ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
-        { model: textModels[0], withSearch: false, useJsonMime: false },
       ]
     : [
         ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
@@ -375,7 +372,7 @@ async function callGeminiText({
         },
         {
           retries: { strategy: "none" },
-          timeout_ms: candidate.withSearch ? 14_000 : 18_000,
+          timeout_ms: candidate.withSearch ? 10_000 : 14_000,
         }
       );
 

@@ -273,12 +273,18 @@ export default function AdminAutoNewsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             topicId,
-            maxItems: Math.min(10, Math.max(1, config.maxPerRun || 10)),
+            maxItems: Math.min(6, Math.max(1, config.maxPerRun || 6)),
           }),
         });
-        const d = await res.json();
-        if (!res.ok) {
-          toast.error(d.error || "Scan failed");
+        const rawText = await res.text();
+        let d: { error?: string; summary?: RunResultSummary } = {};
+        try {
+          d = JSON.parse(rawText);
+        } catch {
+          d = { error: res.ok ? "Invalid JSON response" : `Server returned HTTP ${res.status}` };
+        }
+        if (!res.ok || !d.summary) {
+          toast.error(d.error || `Scan failed (HTTP ${res.status})`);
         } else {
           const s: RunResultSummary = d.summary;
           setLastSummary(s);
@@ -290,10 +296,10 @@ export default function AdminAutoNewsPage() {
         return;
       }
 
-      // Full bulk scan runs in fast 12-article batches so Render proxy never times out
+      // Full bulk scan runs in compact 6-article HTTP batches so Render proxy never returns 502 timeouts
       const targetTotal = Math.min(80, Math.max(1, config.maxPerRun || 40));
-      const BATCH_SIZE = 12;
-      const MAX_BATCHES = 8;
+      const BATCH_SIZE = 6;
+      const MAX_BATCHES = 15;
       const agg: RunResultSummary = {
         processed: 0,
         published: 0,
@@ -317,12 +323,18 @@ export default function AdminAutoNewsPage() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ maxItems: chunk }),
         });
-        const d = await res.json();
-        if (!res.ok) {
+        const rawText = await res.text();
+        let d: { error?: string; summary?: RunResultSummary } = {};
+        try {
+          d = JSON.parse(rawText);
+        } catch {
+          d = { error: `Server busy / timeout (HTTP ${res.status})` };
+        }
+        if (!res.ok || !d.summary) {
           if (agg.processed === 0) {
-            toast.error(d.error || "Bulk scan failed");
+            toast.error(d.error || `Bulk scan failed (HTTP ${res.status})`);
           } else {
-            agg.skippedReason = d.error || "Stopped mid-bulk scan";
+            agg.skippedReason = d.error || `Stopped at batch ${batchNum} (HTTP ${res.status})`;
             setLastSummary({ ...agg });
             toast.warning(agg.skippedReason);
           }
