@@ -2,7 +2,9 @@ import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { aiFactCheckAndWriteNews, generateEditorialImage, getAiStatus } from "@/lib/ai";
 import { uploadImageBuffer } from "@/lib/storage";
+import { serializeGalleryImages } from "@/lib/article-gallery";
 import { slugify } from "@/lib/slugify";
+import { extractAndUploadClusterMedia } from "./media";
 import {
   fetchClusteredNewsForTopic,
   isSafePublicHttpUrl,
@@ -15,7 +17,7 @@ export interface AutoNewsRunOptions {
   topicId?: string;
   maxItems?: number;
   force?: boolean;
-  trigger?: "admin" | "cron" | "scheduler";
+  trigger?: "admin" | "cron" | "scheduler" | "daemon";
 }
 
 export interface AutoNewsRunItemResult {
@@ -27,6 +29,8 @@ export interface AutoNewsRunItemResult {
   outcome: string;
   articleId?: string;
   articleSlug?: string;
+  sourcePhotoCount?: number;
+  hasVideo?: boolean;
   reason?: string;
 }
 
@@ -205,7 +209,9 @@ export async function runAutoNewsCycle(
   };
 
   try {
-    const targetLimit = Math.min(8, Math.max(1, options.maxItems ?? config.maxPerRun));
+    const startMs = Date.now();
+    const softDeadlineMs =
+      options.trigger === "daemon" || options.trigger === "scheduler" ? 210_000 : 75_000;
 
     const topics = options.topicId
       ? await prisma.autoNewsTopic.findMany({
@@ -223,24 +229,40 @@ export async function runAutoNewsCycle(
       return summary;
     }
 
+    const defaultAllCount = Math.max(config.maxPerRun, topics.length);
+    const targetLimit = Math.min(30, Math.max(1, options.maxItems ?? defaultAllCount));
+
     const { seenUrls, seenTitles } = await loadExistingFingerprints();
 
-    for (const topic of topics) {
-      if (summary.processed >= targetLimit) break;
+    // Batch-fetch RSS feeds across every active listed topic (4 topics concurrently)
+    const topicClusters: Array<{ topic: (typeof topics)[number]; clusters: FeedCluster[] }> = [];
+    for (let i = 0; i < topics.length; i += 4) {
+      const batch = topics.slice(i, i + 4);
+      const batchRes = await Promise.all(
+        batch.map(async (topic) => {
+          const clusters = await fetchClusteredNewsForTopic(topic);
+          await prisma.autoNewsTopic.update({
+            where: { id: topic.id },
+            data: { lastRunAt: new Date() },
+          });
+          return { topic, clusters };
+        })
+      );
+      topicClusters.push(...batchRes);
+    }
 
-      const clusters = await fetchClusteredNewsForTopic(topic);
-      await prisma.autoNewsTopic.update({
-        where: { id: topic.id },
-        data: { lastRunAt: new Date() },
-      });
-
+    let rateLimited = false;
+    for (const { topic, clusters } of topicClusters) {
+      if (summary.processed >= targetLimit || rateLimited) break;
+      if (Date.now() - startMs > softDeadlineMs) break;
       if (clusters.length === 0) continue;
 
       let topicHandled = 0;
       const perTopicCap = options.topicId ? targetLimit : 1;
 
       for (const cluster of clusters) {
-        if (summary.processed >= targetLimit || topicHandled >= perTopicCap) break;
+        if (summary.processed >= targetLimit || topicHandled >= perTopicCap || rateLimited) break;
+        if (Date.now() - startMs > softDeadlineMs) break;
 
         if (isDuplicateCluster(cluster, seenUrls, seenTitles)) {
           summary.duplicatesSkipped += 1;
@@ -366,8 +388,31 @@ export async function runAutoNewsCycle(
 
           const status = shouldPublish ? "PUBLISHED" : "DRAFT";
 
-          let featuredImageUrl: string | null = null;
-          if (config.generateImage && verified.imagePrompt) {
+          // Upload real photos & videos from the news sources (with AI illustration fallback if none found)
+          const rssImageUrls = [
+            ...(cluster.primary.imageUrls ?? []),
+            ...cluster.supporting.flatMap((s) => s.imageUrls ?? []),
+          ];
+          const rssVideoUrls = [
+            ...(cluster.primary.videoUrls ?? []),
+            ...cluster.supporting.flatMap((s) => s.videoUrls ?? []),
+          ];
+          const sourcePageUrls = [
+            ...sourcesList.map((s) => s.url),
+            cluster.primary.link,
+            ...cluster.supporting.map((s) => s.link),
+          ];
+
+          const extractedMedia = await extractAndUploadClusterMedia({
+            title: verified.title,
+            publisherCaption: `${topic.name} — ${cluster.primary.publisher}`,
+            rssImageUrls,
+            rssVideoUrls,
+            sourcePageUrls,
+          });
+
+          let featuredImageUrl: string | null = extractedMedia.featuredImage;
+          if (!featuredImageUrl && config.generateImage && verified.imagePrompt) {
             const generatedImg = await generateEditorialImage(verified.imagePrompt);
             if (generatedImg) {
               try {
@@ -383,6 +428,7 @@ export async function runAutoNewsCycle(
             }
           }
 
+          const galleryImagesJson = serializeGalleryImages(extractedMedia.galleryImages);
           const uniqueSlug = await ensureUniqueArticleSlug(verified.slug);
 
           // Resolve tags safely
@@ -407,8 +453,14 @@ export async function runAutoNewsCycle(
               excerpt: verified.excerpt,
               content: verified.contentHtml,
               featuredImage: featuredImageUrl,
+              galleryImages: galleryImagesJson,
+              videoUrl: extractedMedia.videoUrl,
               imageAlt: featuredImageUrl ? verified.title : null,
-              imageCaption: featuredImageUrl ? `${topic.name} — AI संपादकीय चित्र` : null,
+              imageCaption: featuredImageUrl
+                ? extractedMedia.sourcePhotoCount > 0
+                  ? `${topic.name} — स्रोत: ${cluster.primary.publisher}`
+                  : `${topic.name} — AI संपादकीय चित्र`
+                : null,
               status,
               isBreaking: status === "PUBLISHED" ? Boolean(verified.isBreaking) : false,
               isFeatured: false,
@@ -438,6 +490,18 @@ export async function runAutoNewsCycle(
             summary.drafts += 1;
           }
 
+          const mediaTags: string[] = [];
+          if (extractedMedia.sourcePhotoCount > 0) {
+            mediaTags.push(`${extractedMedia.sourcePhotoCount} स्रोत फोटो अपलोड`);
+          }
+          if (extractedMedia.hasVideo) {
+            mediaTags.push("वीडियो अटैच्ड");
+          }
+          const logNotes =
+            mediaTags.length > 0
+              ? `${verified.factCheckNotes} (${mediaTags.join(" · ")})`
+              : verified.factCheckNotes;
+
           await prisma.autoNewsLog.create({
             data: {
               topicId: topic.id,
@@ -448,7 +512,7 @@ export async function runAutoNewsCycle(
               verification: verified.verification,
               confidence: verified.confidence,
               outcome: status,
-              reason: verified.factCheckNotes,
+              reason: logNotes,
               sourcesJson,
             },
           });
@@ -462,10 +526,15 @@ export async function runAutoNewsCycle(
             outcome: status,
             articleId: createdArticle.id,
             articleSlug: createdArticle.slug,
-            reason: verified.factCheckNotes,
+            sourcePhotoCount: extractedMedia.sourcePhotoCount,
+            hasVideo: extractedMedia.hasVideo,
+            reason: logNotes,
           });
         } catch (err) {
           const msg = err instanceof Error ? err.message : "AI verification error";
+          if (msg.toLowerCase().includes("rate limit") || msg.includes("429")) {
+            rateLimited = true;
+          }
           await prisma.autoNewsLog.create({
             data: {
               topicId: topic.id,

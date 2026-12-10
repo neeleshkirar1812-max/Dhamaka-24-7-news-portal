@@ -8,6 +8,7 @@ import {
   ArrowDown,
   ArrowUp,
   Eye,
+  Film,
   Images,
   Languages,
   Loader2,
@@ -45,6 +46,7 @@ export interface ArticleFormData {
   content: string;
   featuredImage: string;
   galleryImages: ArticleGalleryItem[];
+  videoUrl: string;
   imageCaption: string;
   imageAlt: string;
   status: "DRAFT" | "PUBLISHED" | "UNPUBLISHED";
@@ -74,6 +76,7 @@ export function ArticleForm({
 
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [videoUploading, setVideoUploading] = useState(false);
   const [galleryUploading, setGalleryUploading] = useState(false);
   const [galleryUrlInput, setGalleryUrlInput] = useState("");
   const [showMediaPicker, setShowMediaPicker] = useState(false);
@@ -97,6 +100,7 @@ export function ArticleForm({
       content: initialData?.content ?? "<p></p>",
       featuredImage: initialData?.featuredImage ?? "",
       galleryImages: initialData?.galleryImages ?? [],
+      videoUrl: initialData?.videoUrl ?? "",
       imageCaption: initialData?.imageCaption ?? "",
       imageAlt: initialData?.imageAlt ?? "",
       status: initialData?.status ?? "DRAFT",
@@ -119,6 +123,7 @@ export function ArticleForm({
   const titleVal = watch("title");
   const featuredImageVal = watch("featuredImage");
   const galleryImagesVal = watch("galleryImages") ?? [];
+  const videoUrlVal = watch("videoUrl");
   const aiAssistedVal = watch("aiAssisted");
 
   useEffect(() => {
@@ -210,10 +215,11 @@ export function ArticleForm({
     return () => clearInterval(timer);
   }, [isEditing, getValues, saveArticle]);
 
-  async function uploadSingleFile(file: File): Promise<string | null> {
+  async function uploadSingleFile(file: File, allowVideo = false): Promise<string | null> {
     try {
       const fd = new FormData();
       fd.append("file", file);
+      if (allowVideo) fd.append("allowVideo", "true");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
@@ -224,6 +230,22 @@ export function ArticleForm({
     } catch {
       toast.error("Upload failed");
       return null;
+    }
+  }
+
+  async function handleVideoUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setVideoUploading(true);
+    try {
+      const url = await uploadSingleFile(file, true);
+      if (url) {
+        setValue("videoUrl", url, { shouldDirty: true });
+        toast.success("Video uploaded");
+      }
+    } finally {
+      setVideoUploading(false);
+      e.target.value = "";
     }
   }
 
@@ -325,7 +347,11 @@ export function ArticleForm({
         const res = await fetch("/api/admin/media");
         const data = await res.json();
         if (res.ok && Array.isArray(data.media)) {
-          setMediaItems(data.media.slice(0, 24));
+          setMediaItems(
+            (data.media as Array<{ id: string; url: string; filename: string; mimeType?: string }>)
+              .filter((m) => !m.mimeType || m.mimeType.startsWith("image/"))
+              .slice(0, 24)
+          );
         }
       } catch {
         toast.error("Failed to load Media Library");
@@ -910,6 +936,47 @@ export function ArticleForm({
               ))}
             </div>
           )}
+        </div>
+
+        {/* News Video (Uploaded MP4/WebM or YouTube/Vimeo Embed) */}
+        <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-semibold text-slate-900 flex items-center gap-1.5">
+                <Film className="w-4 h-4 text-red-700" />
+                News Video (Optional)
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                Upload MP4/WebM (max 20MB) or paste YouTube / Vimeo / MP4 URL.
+              </p>
+            </div>
+            {videoUrlVal && (
+              <button
+                type="button"
+                onClick={() => setValue("videoUrl", "", { shouldDirty: true })}
+                className="text-[11px] text-red-700 hover:underline cursor-pointer"
+              >
+                Remove
+              </button>
+            )}
+          </div>
+
+          <label className="flex items-center justify-center gap-1.5 px-3 py-2 border border-dashed border-slate-300 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer">
+            <Upload className="w-3.5 h-3.5" />
+            {videoUploading ? "Uploading video..." : "Upload MP4 / WebM Video"}
+            <input
+              type="file"
+              accept="video/mp4,video/webm"
+              className="hidden"
+              onChange={handleVideoUpload}
+            />
+          </label>
+
+          <input
+            {...register("videoUrl")}
+            placeholder="Or paste YouTube / Vimeo / MP4 URL..."
+            className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs"
+          />
         </div>
 
         {/* AI Tools: Translate & Ticker */}

@@ -47,7 +47,7 @@ async function handleCron(req: Request) {
 
   if (!force && config.lastRunAt) {
     const elapsedMin = (Date.now() - new Date(config.lastRunAt).getTime()) / 60_000;
-    if (elapsedMin < config.intervalMinutes - 1) {
+    if (elapsedMin < config.intervalMinutes - 0.5) {
       return NextResponse.json({
         ok: true,
         skipped: `Interval not elapsed (${Math.round(elapsedMin)}m / ${config.intervalMinutes}m)`,
@@ -57,6 +57,7 @@ async function handleCron(req: Request) {
 
   const summary = await runAutoNewsCycle({
     force,
+    maxItems: config.maxPerRun,
     trigger: "cron",
   });
 

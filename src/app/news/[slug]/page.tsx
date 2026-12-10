@@ -19,6 +19,7 @@ import { ViewTracker } from "@/components/public/ViewTracker";
 import { ArticleCard } from "@/components/public/ArticleCard";
 import { AdSlot } from "@/components/public/AdSlot";
 import { ArticlePhotoSlider } from "@/components/public/ArticlePhotoSlider";
+import { NewsVideoPlayer } from "@/components/public/NewsVideoPlayer";
 import { buildArticlePhotoSlides } from "@/lib/article-gallery";
 
 export const revalidate = 60;
@@ -185,6 +186,13 @@ export default async function ArticleDetailPage({
 
             {/* 30-second AI Summary Box */}
             <AiSummaryBox summary={article.aiSummary} />
+
+            {/* Source News Video / Embed Player */}
+            <NewsVideoPlayer
+              videoUrl={article.videoUrl}
+              title={article.title}
+              posterUrl={photoSlides[0]?.url}
+            />
 
             {/* Article Body with In-Article Ad Slots after para 2 and para 5 */}
             <div className="mt-6 article-prose">

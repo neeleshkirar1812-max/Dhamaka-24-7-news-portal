@@ -4,13 +4,17 @@ import path from "node:path";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 
-const ALLOWED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_IMAGE_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_VIDEO_MIME_TYPES = new Set(["video/mp4", "video/webm"]);
+const MAX_IMAGE_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const MAX_VIDEO_FILE_SIZE = 20 * 1024 * 1024; // 20 MB
 
 const EXT_BY_MIME: Record<string, string> = {
   "image/jpeg": ".jpg",
   "image/png": ".png",
   "image/webp": ".webp",
+  "video/mp4": ".mp4",
+  "video/webm": ".webm",
 };
 
 export interface UploadResult {
@@ -75,7 +79,8 @@ async function uploadToCloudinary(
   buffer: Buffer,
   mimeType: string,
   publicIdBase: string,
-  creds: CloudinaryCreds
+  creds: CloudinaryCreds,
+  resourceType: "image" | "video" = "image"
 ): Promise<{ url: string; publicId: string }> {
   const folder = "dhamaka24x7";
   const timestamp = String(Math.floor(Date.now() / 1000));
@@ -94,8 +99,8 @@ async function uploadToCloudinary(
   form.append("signature", signature);
 
   const res = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(creds.cloudName)}/image/upload`,
-    { method: "POST", body: form }
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(creds.cloudName)}/${resourceType}/upload`,
+    { method: "POST", body: form, signal: AbortSignal.timeout(30_000) }
   );
   const data = (await res.json()) as {
     secure_url?: string;
@@ -110,7 +115,11 @@ async function uploadToCloudinary(
   return { url: data.secure_url, publicId: data.public_id };
 }
 
-async function deleteFromCloudinary(publicId: string, creds: CloudinaryCreds): Promise<void> {
+async function deleteFromCloudinary(
+  publicId: string,
+  creds: CloudinaryCreds,
+  resourceType: "image" | "video" = "image"
+): Promise<void> {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const signature = signCloudinaryParams({ public_id: publicId, timestamp }, creds.apiSecret);
 
@@ -121,28 +130,33 @@ async function deleteFromCloudinary(publicId: string, creds: CloudinaryCreds): P
   form.append("signature", signature);
 
   await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(creds.cloudName)}/image/destroy`,
+    `https://api.cloudinary.com/v1_1/${encodeURIComponent(creds.cloudName)}/${resourceType}/destroy`,
     { method: "POST", body: form }
   ).catch(() => {});
 }
 
-/**
- * Storage abstraction layer for raw Buffers (used by both form uploads and AI images).
- * Uses Cloudinary automatically when configured, else falls back to local `/public/uploads`.
- */
-export async function uploadImageBuffer(
+async function uploadMediaBuffer(
   buffer: Buffer,
   mimeType: string,
+  kind: "image" | "video",
   alt?: string
 ): Promise<UploadResult> {
-  if (!ALLOWED_MIME_TYPES.has(mimeType)) {
-    throw new Error("Only JPG, PNG, and WebP images are allowed.");
+  const allowedSet = kind === "video" ? ALLOWED_VIDEO_MIME_TYPES : ALLOWED_IMAGE_MIME_TYPES;
+  const maxBytes = kind === "video" ? MAX_VIDEO_FILE_SIZE : MAX_IMAGE_FILE_SIZE;
+  if (!allowedSet.has(mimeType)) {
+    throw new Error(
+      kind === "video"
+        ? "Only MP4 and WebM videos are allowed."
+        : "Only JPG, PNG, and WebP images are allowed."
+    );
   }
-  if (buffer.byteLength > MAX_FILE_SIZE) {
-    throw new Error("File size exceeds 5 MB limit.");
+  if (buffer.byteLength > maxBytes) {
+    throw new Error(
+      kind === "video" ? "Video size exceeds 20 MB limit." : "File size exceeds 5 MB limit."
+    );
   }
 
-  const ext = EXT_BY_MIME[mimeType] ?? ".jpg";
+  const ext = EXT_BY_MIME[mimeType] ?? (kind === "video" ? ".mp4" : ".jpg");
   const baseId = `${Date.now()}-${crypto.randomUUID()}`;
   const randomName = `${baseId}${ext}`;
 
@@ -158,7 +172,7 @@ export async function uploadImageBuffer(
         "Cloudinary is selected, but CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, or CLOUDINARY_API_SECRET is missing."
       );
     }
-    const uploaded = await uploadToCloudinary(buffer, mimeType, baseId, creds);
+    const uploaded = await uploadToCloudinary(buffer, mimeType, baseId, creds, kind);
     publicUrl = uploaded.url;
     storedFilename = uploaded.publicId;
   } else if (env.storageProvider === "local") {
@@ -190,18 +204,53 @@ export async function uploadImageBuffer(
 }
 
 /**
- * Handles uploaded browser File objects via uploadImageBuffer.
+ * Storage abstraction layer for raw image Buffers (used by form uploads, RSS/source media, and AI images).
  */
-export async function uploadImageFile(file: File, alt?: string): Promise<UploadResult> {
-  if (!ALLOWED_MIME_TYPES.has(file.type)) {
-    throw new Error("Only JPG, PNG, and WebP images are allowed.");
+export async function uploadImageBuffer(
+  buffer: Buffer,
+  mimeType: string,
+  alt?: string
+): Promise<UploadResult> {
+  return uploadMediaBuffer(buffer, mimeType, "image", alt);
+}
+
+/**
+ * Storage abstraction layer for raw video Buffers (used by form uploads and source news MP4/WebM clips).
+ */
+export async function uploadVideoBuffer(
+  buffer: Buffer,
+  mimeType: string,
+  alt?: string
+): Promise<UploadResult> {
+  return uploadMediaBuffer(buffer, mimeType, "video", alt);
+}
+
+/**
+ * Handles uploaded browser File objects (images, or MP4/WebM videos when allowVideo is enabled).
+ */
+export async function uploadImageFile(
+  file: File,
+  alt?: string,
+  allowVideo = false
+): Promise<UploadResult> {
+  const isVideo = ALLOWED_VIDEO_MIME_TYPES.has(file.type);
+  const isImage = ALLOWED_IMAGE_MIME_TYPES.has(file.type);
+
+  if (!isImage && !(allowVideo && isVideo)) {
+    throw new Error(
+      allowVideo
+        ? "Only JPG, PNG, WebP images or MP4/WebM videos are allowed."
+        : "Only JPG, PNG, and WebP images are allowed."
+    );
   }
-  if (file.size > MAX_FILE_SIZE) {
-    throw new Error("File size exceeds 5 MB limit.");
+
+  const maxBytes = isVideo ? MAX_VIDEO_FILE_SIZE : MAX_IMAGE_FILE_SIZE;
+  if (file.size > maxBytes) {
+    throw new Error(isVideo ? "Video size exceeds 20 MB limit." : "File size exceeds 5 MB limit.");
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  return uploadImageBuffer(buffer, file.type, alt);
+  return uploadMediaBuffer(buffer, file.type, isVideo ? "video" : "image", alt);
 }
 
 export async function deleteStoredFile(mediaId: string): Promise<void> {
@@ -215,7 +264,8 @@ export async function deleteStoredFile(mediaId: string): Promise<void> {
   } else if (media.url.includes("res.cloudinary.com") && media.filename) {
     const creds = await getCloudinaryCreds();
     if (creds.cloudName && creds.apiKey && creds.apiSecret) {
-      await deleteFromCloudinary(media.filename, creds);
+      const resourceType = media.mimeType.startsWith("video/") ? "video" : "image";
+      await deleteFromCloudinary(media.filename, creds, resourceType);
     }
   }
   await prisma.media.delete({ where: { id: mediaId } });

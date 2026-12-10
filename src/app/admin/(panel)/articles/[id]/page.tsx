@@ -44,6 +44,7 @@ export default async function EditArticlePage({
             url: g.url,
             caption: g.caption ?? "",
           })),
+          videoUrl: article.videoUrl ?? "",
           imageCaption: article.imageCaption ?? "",
           imageAlt: article.imageAlt ?? "",
           status: article.status as "DRAFT" | "PUBLISHED" | "UNPUBLISHED",

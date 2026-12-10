@@ -12,6 +12,7 @@ export async function POST(req: Request) {
     const formData = await req.formData();
     const file = formData.get("file");
     const alt = formData.get("alt");
+    const allowVideo = formData.get("allowVideo") === "true";
 
     if (!(file instanceof File)) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
@@ -19,7 +20,8 @@ export async function POST(req: Request) {
 
     const uploaded = await uploadImageFile(
       file,
-      typeof alt === "string" ? alt : undefined
+      typeof alt === "string" ? alt : undefined,
+      allowVideo
     );
     return NextResponse.json(uploaded, { status: 201 });
   } catch (err) {

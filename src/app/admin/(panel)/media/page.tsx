@@ -44,12 +44,13 @@ export default function AdminMediaPage() {
     try {
       const fd = new FormData();
       fd.append("file", file);
+      if (file.type.startsWith("video/")) fd.append("allowVideo", "true");
       const res = await fetch("/api/admin/upload", { method: "POST", body: fd });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error || "Upload failed");
       } else {
-        toast.success("Image uploaded");
+        toast.success(file.type.startsWith("video/") ? "Video uploaded" : "Image uploaded");
         load();
       }
     } finally {
@@ -72,20 +73,34 @@ export default function AdminMediaPage() {
         <h1 className="text-2xl font-bold text-slate-900">Media Library</h1>
         <label className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-red-700 hover:bg-red-800 text-white text-sm font-semibold cursor-pointer">
           <Upload className="w-4 h-4" />
-          {uploading ? "Uploading..." : "Upload Image"}
-          <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={handleUpload} />
+          {uploading ? "Uploading..." : "Upload Image / Video"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp,video/mp4,video/webm"
+            className="hidden"
+            onChange={handleUpload}
+          />
         </label>
       </div>
 
       {media.length === 0 ? (
         <div className="bg-white rounded-xl border border-slate-200 p-10 text-center text-sm text-slate-500">
-          No uploaded media yet. Upload JPG, PNG, or WebP images (max 5 MB).
+          No uploaded media yet. Upload JPG, PNG, WebP images or MP4/WebM videos.
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
           {media.map((m) => (
             <div key={m.id} className="bg-white rounded-xl border border-slate-200 overflow-hidden flex flex-col">
-              <img src={m.url} alt={m.filename} className="w-full h-32 object-cover bg-slate-100" />
+              {m.mimeType?.startsWith("video/") ? (
+                <video
+                  src={m.url}
+                  controls
+                  preload="metadata"
+                  className="w-full h-32 object-cover bg-black"
+                />
+              ) : (
+                <img src={m.url} alt={m.filename} className="w-full h-32 object-cover bg-slate-100" />
+              )}
               <div className="p-2.5 text-xs space-y-2 flex-1 flex flex-col justify-between">
                 <div className="truncate font-medium text-slate-700">{m.filename}</div>
                 <div className="flex items-center justify-between">

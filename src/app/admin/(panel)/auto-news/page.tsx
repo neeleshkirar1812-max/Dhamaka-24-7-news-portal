@@ -81,6 +81,8 @@ interface RunResultSummary {
     outcome: string;
     articleId?: string;
     articleSlug?: string;
+    sourcePhotoCount?: number;
+    hasVideo?: boolean;
     reason?: string;
   }>;
 }
@@ -98,9 +100,9 @@ export default function AdminAutoNewsPage() {
     enabled: true,
     autoPublish: true,
     minScore: 80,
-    maxPerRun: 3,
+    maxPerRun: 20,
     generateImage: true,
-    intervalMinutes: 60,
+    intervalMinutes: 10,
     lastRunAt: null,
     hasCronSecret: false,
   });
@@ -403,7 +405,17 @@ export default function AdminAutoNewsPage() {
                     </div>
                     {r.reason && <div className="text-slate-300">{r.reason}</div>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    {typeof r.sourcePhotoCount === "number" && r.sourcePhotoCount > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-900/70 text-emerald-200 font-semibold">
+                        📷 {r.sourcePhotoCount} Photo{r.sourcePhotoCount > 1 ? "s" : ""}
+                      </span>
+                    )}
+                    {r.hasVideo && (
+                      <span className="px-2 py-0.5 rounded bg-purple-900/70 text-purple-200 font-semibold">
+                        🎬 Video
+                      </span>
+                    )}
                     <span className="px-2 py-0.5 rounded bg-slate-700 font-semibold">
                       {r.verification} ({r.confidence}%)
                     </span>
@@ -485,9 +497,9 @@ export default function AdminAutoNewsPage() {
               onChange={(e) => setConfig({ ...config, generateImage: e.target.checked })}
             />
             <div>
-              <div className="font-semibold text-slate-800">AI Editorial Photo</div>
+              <div className="font-semibold text-slate-800">Source Photos/Videos + AI Photo</div>
               <div className="text-[11px] text-slate-500">
-                Copyright-free फोटो बना कर Media Library में सेव करें
+                खबर के स्रोत से रियल फोटो/वीडियो व फॉलैक AI फोटो अपलोड करें
               </div>
             </div>
           </label>
@@ -508,14 +520,14 @@ export default function AdminAutoNewsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
-              Max Articles Per Scan (1-8)
+              Max Articles Per Scan (1-30 — Covers All Listed Topics)
             </label>
             <input
               type="number"
               min={1}
-              max={8}
+              max={30}
               value={config.maxPerRun}
-              onChange={(e) => setConfig({ ...config, maxPerRun: Number(e.target.value) || 3 })}
+              onChange={(e) => setConfig({ ...config, maxPerRun: Number(e.target.value) || 20 })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
             />
           </div>
@@ -527,12 +539,14 @@ export default function AdminAutoNewsPage() {
             <select
               value={config.intervalMinutes}
               onChange={(e) =>
-                setConfig({ ...config, intervalMinutes: Number(e.target.value) || 60 })
+                setConfig({ ...config, intervalMinutes: Number(e.target.value) || 10 })
               }
               className="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white"
             >
+              <option value={10}>Every 10 Minutes (Auto-Live · Recommended)</option>
+              <option value={15}>Every 15 Minutes</option>
               <option value={30}>Every 30 Minutes</option>
-              <option value={60}>Every 1 Hour (Recommended)</option>
+              <option value={60}>Every 1 Hour</option>
               <option value={120}>Every 2 Hours</option>
               <option value={240}>Every 4 Hours</option>
               <option value={720}>Every 12 Hours</option>
@@ -540,13 +554,13 @@ export default function AdminAutoNewsPage() {
           </div>
         </div>
 
-        {/* External Cron Info */}
+        {/* Built-in Daemon + External Cron Info */}
         <div className="bg-slate-50 border border-slate-200 rounded-lg p-3.5 text-xs space-y-2">
           <div className="font-semibold text-slate-800">
-            24x7 Auto-Run Setup (Render Free Plan के लिए Cron Endpoint)
+            24x7 Auto-Scan Daemon + External Cron Endpoint
           </div>
           <p className="text-slate-600">
-            वेबसाइट पर ट्रैफिक आने पर Auto-News अपने-आप चलता है। बिल्कुल तय समय पर चलाने के लिए किसी free scheduler (जैसे cron-job.org) पर यह URL और Secret लगाएँ:
+            सर्वर के भीतर बिल्ट-इन बैकग्राउंड टाइमर हर <strong>{config.intervalMinutes} मिनट</strong> में सभी सक्रिय (Listed) शहरों व विषयों की खबरें स्कैन, तथ्य-जांच और फोटो/वीडियो सहित पब्लिश करता है। अगर आप Render Free प्लान इस्तेमाल कर रहे हैं (जो 15 मिनट बिना ट्रैफ़िक के स्लीप होता है), तो इस Cron URL पर 10-मिनट का Ping सेट करें:
           </p>
           <div className="flex flex-wrap items-center gap-2">
             <code className="px-2.5 py-1.5 bg-white border border-slate-300 rounded text-[11px] font-mono text-slate-800 break-all">

@@ -22,6 +22,8 @@ const ALLOWED_TAGS = [
   "figure",
   "figcaption",
   "iframe",
+  "video",
+  "source",
   "hr",
   "code",
   "pre",
@@ -29,7 +31,7 @@ const ALLOWED_TAGS = [
 
 /**
  * Sanitizes article HTML (including AI-generated HTML) before saving and rendering.
- * Only permits safe editorial tags and YouTube/Vimeo embeds.
+ * Only permits safe editorial tags, MP4/WebM video elements, and YouTube/Vimeo embeds.
  */
 export function sanitizeArticleHtml(dirty: string): string {
   return sanitizeHtml(dirty, {
@@ -38,6 +40,8 @@ export function sanitizeArticleHtml(dirty: string): string {
       a: ["href", "target", "rel"],
       img: ["src", "alt", "title", "width", "height", "class"],
       iframe: ["src", "width", "height", "allow", "allowfullscreen", "frameborder", "title"],
+      video: ["src", "poster", "controls", "playsinline", "preload", "width", "height", "class"],
+      source: ["src", "type"],
       "*": ["class"],
     },
     allowedIframeHostnames: ["www.youtube.com", "youtube.com", "www.youtube-nocookie.com", "player.vimeo.com"],

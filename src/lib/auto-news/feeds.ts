@@ -1,5 +1,6 @@
 import net from "node:net";
 import { stripHtml } from "@/lib/sanitize";
+import { extractMediaFromRssItemBlock } from "./media";
 
 export interface FeedItem {
   title: string;
@@ -7,6 +8,8 @@ export interface FeedItem {
   publisher: string;
   summary: string;
   publishedAt?: Date;
+  imageUrls: string[];
+  videoUrls: string[];
 }
 
 export interface FeedCluster {
@@ -74,8 +77,8 @@ function extractTag(block: string, tagName: string): string {
 
 function extractAtomLink(block: string): string {
   const hrefMatch = block.match(/<link[^>]+href=["']([^"']+)["'][^>]*\/?>/i);
-  if (hrefMatch?.[1]) return hrefMatch[1].trim();
-  return extractTag(block, "link");
+  if (hrefMatch?.[1]) return hrefMatch[1].replace(/&amp;/g, "&").trim();
+  return extractTag(block, "link").replace(/&amp;/g, "&").trim();
 }
 
 function cleanHeadline(rawTitle: string): { title: string; inferredPublisher?: string } {
@@ -116,6 +119,7 @@ export function parseRssOrAtomXml(xml: string, fallbackPublisher = "News Feed"):
     const rawDate = extractTag(block, "pubDate") || extractTag(block, "updated") || extractTag(block, "published");
     const parsedDate = rawDate ? new Date(rawDate) : undefined;
     const publishedAt = parsedDate && !Number.isNaN(parsedDate.getTime()) ? parsedDate : undefined;
+    const media = extractMediaFromRssItemBlock(block, link);
 
     items.push({
       title,
@@ -123,51 +127,117 @@ export function parseRssOrAtomXml(xml: string, fallbackPublisher = "News Feed"):
       publisher: publisher.slice(0, 100),
       summary: rawDesc.slice(0, 600),
       publishedAt,
+      imageUrls: media.imageUrls,
+      videoUrls: media.videoUrls,
     });
   }
 
   return items;
 }
 
+const GENERIC_QUERY_WORDS = new Set([
+  "news",
+  "latest",
+  "today",
+  "breaking",
+  "update",
+  "updates",
+  "hindi",
+  "madhya",
+  "pradesh",
+  "samachar",
+  "headlines",
+  "india",
+  "state",
+  "city",
+  "when",
+  "taaza",
+  "khabar",
+  "ताजा",
+  "ताज़ा",
+  "खबर",
+  "समाचार",
+  "मध्य",
+  "प्रदेश",
+]);
+
+function buildCityFilterKeywords(topic: { name: string; query: string }): string[] {
+  const tokens = `${topic.name} ${topic.query}`
+    .toLowerCase()
+    .replace(/\([^)]*\)/g, " ")
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .map((w) => w.trim())
+    .filter((w) => w.length >= 3 && !GENERIC_QUERY_WORDS.has(w));
+  return Array.from(new Set(tokens));
+}
+
+function matchesCityKeywords(item: FeedItem, keywords: string[]): boolean {
+  if (keywords.length === 0) return false;
+  const haystack = `${item.title} ${item.summary} ${item.link}`.toLowerCase();
+  return keywords.some((kw) => haystack.includes(kw));
+}
+
 /**
- * Builds curated Hindi + English fallback RSS URLs for a scope & region/city.
+ * Builds curated Hindi + English direct publisher & aggregator RSS URLs for a scope & region/city.
  */
 export function buildFeedUrlsForTopic(topic: {
   scope: string;
   name: string;
   query: string;
   rssUrl?: string | null;
-}): string[] {
-  const urls: string[] = [];
+}): { primaryUrls: string[]; stateFallbackUrls: string[] } {
+  const primaryUrls: string[] = [];
+  const stateFallbackUrls: string[] = [];
 
   if (topic.rssUrl && isSafePublicHttpUrl(topic.rssUrl)) {
-    urls.push(topic.rssUrl.trim());
+    primaryUrls.push(topic.rssUrl.trim());
   }
 
   const q = topic.query.trim() || topic.name.trim();
 
   if (topic.scope === "GLOBAL") {
-    urls.push("https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=hi&gl=IN&ceid=IN:hi");
-    urls.push("https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=en-IN&gl=IN&ceid=IN:en");
-    urls.push("https://feeds.bbci.co.uk/news/world/rss.xml");
+    primaryUrls.push(
+      "https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=hi&gl=IN&ceid=IN:hi",
+      "https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
+      "https://feeds.bbci.co.uk/hindi/rss.xml",
+      "https://feeds.bbci.co.uk/news/world/rss.xml",
+      "https://www.abplive.com/news/world/feed",
+      "https://www.amarujala.com/rss/world.xml"
+    );
   } else if (topic.scope === "NATIONAL") {
-    urls.push("https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=hi&gl=IN&ceid=IN:hi");
-    urls.push("https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=en-IN&gl=IN&ceid=IN:en");
-    urls.push("https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3");
+    primaryUrls.push(
+      "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=hi&gl=IN&ceid=IN:hi",
+      "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=en-IN&gl=IN&ceid=IN:en",
+      "https://www.abplive.com/news/india/feed",
+      "https://www.amarujala.com/rss/india-news.xml",
+      "https://feeds.bbci.co.uk/hindi/rss.xml",
+      "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3"
+    );
+  } else if (topic.scope === "STATE") {
+    primaryUrls.push(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
+      "https://www.abplive.com/states/madhya-pradesh/feed",
+      "https://www.amarujala.com/rss/madhya-pradesh.xml",
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} news when:3d`)}&hl=en-IN&gl=IN&ceid=IN:en`
+    );
   } else {
-    // STATE or CITY: search Hindi queries + English India regional fallback for stronger multi-source clusters
-    urls.push(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`
-    );
-    urls.push(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} समाचार when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`
-    );
-    urls.push(
+    // CITY: combine Google News city queries + city-filtered direct MP publisher RSS feeds (with photos/videos)
+    primaryUrls.push(
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} समाचार when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
       `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} Madhya Pradesh news when:4d`)}&hl=en-IN&gl=IN&ceid=IN:en`
+    );
+    stateFallbackUrls.push(
+      "https://www.abplive.com/states/madhya-pradesh/feed",
+      "https://www.amarujala.com/rss/madhya-pradesh.xml"
     );
   }
 
-  return Array.from(new Set(urls));
+  return {
+    primaryUrls: Array.from(new Set(primaryUrls)),
+    stateFallbackUrls: Array.from(new Set(stateFallbackUrls)),
+  };
 }
 
 export function normalizeTextTokens(text: string): Set<string> {
@@ -245,8 +315,18 @@ export async function fetchClusteredNewsForTopic(topic: {
   query: string;
   rssUrl?: string | null;
 }): Promise<FeedCluster[]> {
-  const feedUrls = buildFeedUrlsForTopic(topic);
-  const results = await Promise.all(feedUrls.map((u) => fetchSingleFeed(u)));
+  const { primaryUrls, stateFallbackUrls } = buildFeedUrlsForTopic(topic);
+  const cityKeywords = topic.scope === "CITY" ? buildCityFilterKeywords(topic) : [];
+
+  const [primaryResults, stateResults] = await Promise.all([
+    Promise.all(primaryUrls.map((u) => fetchSingleFeed(u))),
+    Promise.all(stateFallbackUrls.map((u) => fetchSingleFeed(u))),
+  ]);
+
+  const filteredStateResults = stateResults.map((list) =>
+    list.filter((item) => matchesCityKeywords(item, cityKeywords))
+  );
+  const results = [...primaryResults, ...filteredStateResults];
 
   const cutoffMs = Date.now() - 96 * 60 * 60 * 1000; // last 4 days max
   const flat: FeedItem[] = [];
@@ -268,7 +348,18 @@ export async function fetchClusteredNewsForTopic(topic: {
   for (const item of flat) {
     const existing = clusters.find((c) => tokenOverlapSimilarity(c.primary.title, item.title) >= 0.26);
     if (existing) {
-      if (
+      const primaryIsWrapper = existing.primary.link.includes("news.google.com");
+      const itemIsDirect = !item.link.includes("news.google.com");
+      if (primaryIsWrapper && itemIsDirect) {
+        const previousPrimary = existing.primary;
+        existing.primary = item;
+        if (
+          existing.supporting.length < 4 &&
+          item.publisher.toLowerCase() !== previousPrimary.publisher.toLowerCase()
+        ) {
+          existing.supporting.push(previousPrimary);
+        }
+      } else if (
         existing.supporting.length < 4 &&
         existing.primary.publisher.toLowerCase() !== item.publisher.toLowerCase()
       ) {
@@ -279,10 +370,20 @@ export async function fetchClusteredNewsForTopic(topic: {
     }
   }
 
-  // Prefer stories corroborated by multiple publishers first, then most recent
+  // Prefer stories corroborated by multiple publishers first, then direct publisher media/links, then most recent
   clusters.sort((a, b) => {
     if (b.supporting.length !== a.supporting.length) {
       return b.supporting.length - a.supporting.length;
+    }
+    const aDirect = a.primary.link.includes("news.google.com") ? 0 : 1;
+    const bDirect = b.primary.link.includes("news.google.com") ? 0 : 1;
+    if (bDirect !== aDirect) {
+      return bDirect - aDirect;
+    }
+    const aMedia = a.primary.imageUrls.length > 0 ? 1 : 0;
+    const bMedia = b.primary.imageUrls.length > 0 ? 1 : 0;
+    if (bMedia !== aMedia) {
+      return bMedia - aMedia;
     }
     return (b.primary.publishedAt?.getTime() ?? 0) - (a.primary.publishedAt?.getTime() ?? 0);
   });

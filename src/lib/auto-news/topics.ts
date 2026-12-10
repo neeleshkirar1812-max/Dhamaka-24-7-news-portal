@@ -117,11 +117,11 @@ export async function getAutoNewsConfig(): Promise<AutoNewsConfig> {
     enabled: map.autoNewsEnabled !== "false",
     autoPublish: map.autoNewsAutoPublish !== "false",
     minScore: Math.min(98, Math.max(50, Number.parseInt(map.autoNewsMinScore ?? "80", 10) || 80)),
-    maxPerRun: Math.min(8, Math.max(1, Number.parseInt(map.autoNewsMaxPerRun ?? "3", 10) || 3)),
+    maxPerRun: Math.min(30, Math.max(1, Number.parseInt(map.autoNewsMaxPerRun ?? "20", 10) || 20)),
     generateImage: map.autoNewsGenerateImage !== "false",
     intervalMinutes: Math.min(
       1440,
-      Math.max(15, Number.parseInt(map.autoNewsIntervalMinutes ?? "60", 10) || 60)
+      Math.max(10, Number.parseInt(map.autoNewsIntervalMinutes ?? "10", 10) || 10)
     ),
     lastRunAt: map.autoNewsLastRunAt || null,
     hasCronSecret: Boolean(map.autoNewsCronSecret?.trim() || process.env.CRON_SECRET?.trim()),
@@ -129,48 +129,61 @@ export async function getAutoNewsConfig(): Promise<AutoNewsConfig> {
 }
 
 /**
- * Populates default Global, National, State, and MP City topics once (guarded by v2 seed flag).
+ * Populates default Global, National, State, and MP City topics once and applies 10-min auto-scan defaults.
  */
 export async function ensureDefaultAutoNewsTopics(): Promise<void> {
   const seeded = await prisma.setting.findUnique({ where: { key: "autoNewsDefaultsSeeded" } });
-  if (seeded?.value === "v2") return;
+  if (seeded?.value === "v3") return;
 
-  const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
-  if (categories.length === 0) return;
+  if (seeded?.value !== "v2") {
+    const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
+    if (categories.length === 0) return;
 
-  const bySlug = new Map(categories.map((c) => [c.slug, c.id]));
-  const fallbackCategoryId = categories[0].id;
+    const bySlug = new Map(categories.map((c) => [c.slug, c.id]));
+    const fallbackCategoryId = categories[0].id;
 
-  for (const spec of DEFAULT_TOPICS_SPEC) {
-    let categoryId = fallbackCategoryId;
-    for (const s of spec.preferredSlugs) {
-      const found = bySlug.get(s);
-      if (found) {
-        categoryId = found;
-        break;
+    for (const spec of DEFAULT_TOPICS_SPEC) {
+      let categoryId = fallbackCategoryId;
+      for (const s of spec.preferredSlugs) {
+        const found = bySlug.get(s);
+        if (found) {
+          categoryId = found;
+          break;
+        }
       }
-    }
 
-    await prisma.autoNewsTopic.upsert({
-      where: {
-        name_scope: { name: spec.name, scope: spec.scope },
-      },
-      update: {},
-      create: {
-        name: spec.name,
-        scope: spec.scope,
-        query: spec.query,
-        categoryId,
-        priority: spec.priority,
-        isActive: true,
-      },
-    });
+      await prisma.autoNewsTopic.upsert({
+        where: {
+          name_scope: { name: spec.name, scope: spec.scope },
+        },
+        update: {},
+        create: {
+          name: spec.name,
+          query: spec.query,
+          scope: spec.scope,
+          categoryId,
+          priority: spec.priority,
+          isActive: true,
+        },
+      });
+    }
   }
 
+  // Upgrade untouched schedule/coverage defaults to every 10 minutes across all active listed topics
+  await prisma.setting.upsert({
+    where: { key: "autoNewsIntervalMinutes" },
+    update: { value: "10" },
+    create: { key: "autoNewsIntervalMinutes", value: "10" },
+  });
+  await prisma.setting.upsert({
+    where: { key: "autoNewsMaxPerRun" },
+    update: { value: "20" },
+    create: { key: "autoNewsMaxPerRun", value: "20" },
+  });
   await prisma.setting.upsert({
     where: { key: "autoNewsDefaultsSeeded" },
-    update: { value: "v2" },
-    create: { key: "autoNewsDefaultsSeeded", value: "v2" },
+    update: { value: "v3" },
+    create: { key: "autoNewsDefaultsSeeded", value: "v3" },
   });
 }
 

@@ -9,6 +9,7 @@ import {
   GalleryImagesArraySchema,
   isSafeHttpUrl,
   isSafeImageUrl,
+  parseRenderableVideo,
   serializeGalleryImages,
 } from "@/lib/article-gallery";
 
@@ -25,6 +26,12 @@ const ArticlePatchSchema = z.object({
     .nullable()
     .refine((v) => !v || !v.trim() || isSafeImageUrl(v), "Invalid image URL"),
   galleryImages: GalleryImagesArraySchema,
+  videoUrl: z
+    .string()
+    .max(1000)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !v.trim() || Boolean(parseRenderableVideo(v)), "Invalid video URL (use YouTube, Vimeo, or MP4/WebM)"),
   imageCaption: z.string().max(400).optional().nullable(),
   imageAlt: z.string().max(250).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "UNPUBLISHED"]).optional(),
@@ -113,6 +120,11 @@ export async function PATCH(
     if (data.featuredImage !== undefined) updateData.featuredImage = data.featuredImage;
     if (data.galleryImages !== undefined) {
       updateData.galleryImages = serializeGalleryImages(data.galleryImages);
+    }
+    if (data.videoUrl !== undefined) {
+      updateData.videoUrl = data.videoUrl?.trim()
+        ? (parseRenderableVideo(data.videoUrl)?.url ?? null)
+        : null;
     }
     if (data.imageCaption !== undefined) updateData.imageCaption = data.imageCaption;
     if (data.imageAlt !== undefined) updateData.imageAlt = data.imageAlt;

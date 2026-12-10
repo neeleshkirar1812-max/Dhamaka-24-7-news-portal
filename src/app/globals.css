@@ -114,3 +114,12 @@ body {
   color: #b91c1c;
   text-decoration: underline;
 }
+
+.article-prose iframe,
+.article-prose video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.75rem;
+  margin: 1.25rem 0;
+  background: #000;
+}

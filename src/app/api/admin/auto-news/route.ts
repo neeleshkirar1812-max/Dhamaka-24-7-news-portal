@@ -35,9 +35,9 @@ const PatchSchema = z.union([
       enabled: z.boolean().optional(),
       autoPublish: z.boolean().optional(),
       minScore: z.number().int().min(50).max(98).optional(),
-      maxPerRun: z.number().int().min(1).max(8).optional(),
+      maxPerRun: z.number().int().min(1).max(30).optional(),
       generateImage: z.boolean().optional(),
-      intervalMinutes: z.number().int().min(15).max(1440).optional(),
+      intervalMinutes: z.number().int().min(10).max(1440).optional(),
     }),
   }),
 ]);

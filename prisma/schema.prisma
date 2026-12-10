@@ -42,6 +42,7 @@ model Article {
   content         String
   featuredImage   String?
   galleryImages   String?       // JSON array of { url, caption? } for photo gallery slider
+  videoUrl        String?       // Uploaded MP4/WebM or normalized YouTube/Vimeo embed URL
   imageCaption    String?
   imageAlt        String?
   status          String        @default("DRAFT") // DRAFT | PUBLISHED | UNPUBLISHED

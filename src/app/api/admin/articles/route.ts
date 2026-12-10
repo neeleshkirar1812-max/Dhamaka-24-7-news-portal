@@ -9,6 +9,7 @@ import {
   GalleryImagesArraySchema,
   isSafeHttpUrl,
   isSafeImageUrl,
+  parseRenderableVideo,
   serializeGalleryImages,
 } from "@/lib/article-gallery";
 
@@ -25,6 +26,12 @@ const ArticleCreateSchema = z.object({
     .nullable()
     .refine((v) => !v || !v.trim() || isSafeImageUrl(v), "Invalid image URL"),
   galleryImages: GalleryImagesArraySchema,
+  videoUrl: z
+    .string()
+    .max(1000)
+    .optional()
+    .nullable()
+    .refine((v) => !v || !v.trim() || Boolean(parseRenderableVideo(v)), "Invalid video URL (use YouTube, Vimeo, or MP4/WebM)"),
   imageCaption: z.string().max(400).optional().nullable(),
   imageAlt: z.string().max(250).optional().nullable(),
   status: z.enum(["DRAFT", "PUBLISHED", "UNPUBLISHED"]).default("DRAFT"),
@@ -125,6 +132,7 @@ export async function POST(req: Request) {
         content: cleanContent,
         featuredImage: data.featuredImage || null,
         galleryImages: serializeGalleryImages(data.galleryImages),
+        videoUrl: data.videoUrl?.trim() ? (parseRenderableVideo(data.videoUrl)?.url ?? null) : null,
         imageCaption: data.imageCaption || null,
         imageAlt: data.imageAlt || null,
         status: data.status,
