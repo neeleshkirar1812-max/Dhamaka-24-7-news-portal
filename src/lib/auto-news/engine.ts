@@ -242,9 +242,16 @@ export async function runAutoNewsCycle(
         })
       : await prisma.autoNewsTopic.findMany({
           where: { isActive: true },
-          orderBy: [{ lastRunAt: "asc" }, { priority: "desc" }],
           include: { category: { select: { id: true, name: true, slug: true } } },
         });
+
+    // Explicitly sort null/unscanned topics FIRST across both SQLite and PostgreSQL (avoid Postgres NULLS LAST)
+    topics.sort((a, b) => {
+      const aTime = a.lastRunAt ? a.lastRunAt.getTime() : 0;
+      const bTime = b.lastRunAt ? b.lastRunAt.getTime() : 0;
+      if (aTime !== bTime) return aTime - bTime;
+      return b.priority - a.priority;
+    });
 
     if (topics.length === 0) {
       summary.skippedReason = "No active topics/cities selected.";

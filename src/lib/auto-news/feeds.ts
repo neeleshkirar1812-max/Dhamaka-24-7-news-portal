@@ -200,7 +200,6 @@ export function buildFeedUrlsForTopic(topic: {
     primaryUrls.push(
       "https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=hi&gl=IN&ceid=IN:hi",
       "https://news.google.com/rss/headlines/section/TOPIC/WORLD?hl=en-IN&gl=IN&ceid=IN:en",
-      "https://feeds.bbci.co.uk/hindi/rss.xml",
       "https://feeds.bbci.co.uk/news/world/rss.xml",
       "https://www.abplive.com/news/world/feed",
       "https://www.amarujala.com/rss/world.xml"
@@ -261,7 +260,7 @@ export function buildFeedUrlsForTopic(topic: {
     // CITY: combine Google News city queries + city-filtered direct MP publisher RSS feeds (with photos/videos)
     primaryUrls.push(
       `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
-      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} समाचार when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} मध्य प्रदेश समाचार when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
       `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} Madhya Pradesh news when:4d`)}&hl=en-IN&gl=IN&ceid=IN:en`
     );
     stateFallbackUrls.push(
