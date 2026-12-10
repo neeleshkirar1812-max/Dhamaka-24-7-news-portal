@@ -32,7 +32,35 @@ const DEFAULT_TOPICS_SPEC = [
     scope: "STATE",
     query: "Madhya Pradesh सरकार योजना समाचार",
     preferredSlugs: ["madhya-pradesh"],
+    priority: 92,
+  },
+  {
+    name: "खेल (Sports)",
+    scope: "NATIONAL",
+    query: "cricket sports India latest news",
+    preferredSlugs: ["sports", "india"],
     priority: 90,
+  },
+  {
+    name: "बिजनेस (Business)",
+    scope: "NATIONAL",
+    query: "business economy share market India news",
+    preferredSlugs: ["business", "india"],
+    priority: 88,
+  },
+  {
+    name: "मनोरंजन (Entertainment)",
+    scope: "NATIONAL",
+    query: "entertainment bollywood cinema India news",
+    preferredSlugs: ["entertainment", "india"],
+    priority: 86,
+  },
+  {
+    name: "टेक्नोलॉजी (Technology)",
+    scope: "NATIONAL",
+    query: "technology AI gadgets India news",
+    preferredSlugs: ["technology", "india"],
+    priority: 84,
   },
   {
     name: "भोपाल",
@@ -117,7 +145,7 @@ export async function getAutoNewsConfig(): Promise<AutoNewsConfig> {
     enabled: map.autoNewsEnabled !== "false",
     autoPublish: map.autoNewsAutoPublish !== "false",
     minScore: Math.min(98, Math.max(50, Number.parseInt(map.autoNewsMinScore ?? "80", 10) || 80)),
-    maxPerRun: Math.min(30, Math.max(1, Number.parseInt(map.autoNewsMaxPerRun ?? "20", 10) || 20)),
+    maxPerRun: Math.min(80, Math.max(1, Number.parseInt(map.autoNewsMaxPerRun ?? "40", 10) || 40)),
     generateImage: map.autoNewsGenerateImage !== "false",
     intervalMinutes: Math.min(
       1440,
@@ -129,47 +157,45 @@ export async function getAutoNewsConfig(): Promise<AutoNewsConfig> {
 }
 
 /**
- * Populates default Global, National, State, and MP City topics once and applies 10-min auto-scan defaults.
+ * Populates default Global, National, State, Section, and MP City topics and applies bulk 10-min defaults.
  */
 export async function ensureDefaultAutoNewsTopics(): Promise<void> {
   const seeded = await prisma.setting.findUnique({ where: { key: "autoNewsDefaultsSeeded" } });
-  if (seeded?.value === "v3") return;
+  if (seeded?.value === "v4") return;
 
-  if (seeded?.value !== "v2") {
-    const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
-    if (categories.length === 0) return;
+  const categories = await prisma.category.findMany({ orderBy: { order: "asc" } });
+  if (categories.length === 0) return;
 
-    const bySlug = new Map(categories.map((c) => [c.slug, c.id]));
-    const fallbackCategoryId = categories[0].id;
+  const bySlug = new Map(categories.map((c) => [c.slug, c.id]));
+  const fallbackCategoryId = categories[0].id;
 
-    for (const spec of DEFAULT_TOPICS_SPEC) {
-      let categoryId = fallbackCategoryId;
-      for (const s of spec.preferredSlugs) {
-        const found = bySlug.get(s);
-        if (found) {
-          categoryId = found;
-          break;
-        }
+  for (const spec of DEFAULT_TOPICS_SPEC) {
+    let categoryId = fallbackCategoryId;
+    for (const s of spec.preferredSlugs) {
+      const found = bySlug.get(s);
+      if (found) {
+        categoryId = found;
+        break;
       }
-
-      await prisma.autoNewsTopic.upsert({
-        where: {
-          name_scope: { name: spec.name, scope: spec.scope },
-        },
-        update: {},
-        create: {
-          name: spec.name,
-          query: spec.query,
-          scope: spec.scope,
-          categoryId,
-          priority: spec.priority,
-          isActive: true,
-        },
-      });
     }
+
+    await prisma.autoNewsTopic.upsert({
+      where: {
+        name_scope: { name: spec.name, scope: spec.scope },
+      },
+      update: {},
+      create: {
+        name: spec.name,
+        query: spec.query,
+        scope: spec.scope,
+        categoryId,
+        priority: spec.priority,
+        isActive: true,
+      },
+    });
   }
 
-  // Upgrade untouched schedule/coverage defaults to every 10 minutes across all active listed topics
+  // Upgrade schedule & bulk defaults across all listed sections and cities
   await prisma.setting.upsert({
     where: { key: "autoNewsIntervalMinutes" },
     update: { value: "10" },
@@ -177,13 +203,13 @@ export async function ensureDefaultAutoNewsTopics(): Promise<void> {
   });
   await prisma.setting.upsert({
     where: { key: "autoNewsMaxPerRun" },
-    update: { value: "20" },
-    create: { key: "autoNewsMaxPerRun", value: "20" },
+    update: { value: "40" },
+    create: { key: "autoNewsMaxPerRun", value: "40" },
   });
   await prisma.setting.upsert({
     where: { key: "autoNewsDefaultsSeeded" },
-    update: { value: "v3" },
-    create: { key: "autoNewsDefaultsSeeded", value: "v3" },
+    update: { value: "v4" },
+    create: { key: "autoNewsDefaultsSeeded", value: "v4" },
   });
 }
 

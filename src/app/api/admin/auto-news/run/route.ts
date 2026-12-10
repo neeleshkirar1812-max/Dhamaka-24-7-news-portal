@@ -5,7 +5,7 @@ import { runAutoNewsCycle } from "@/lib/auto-news/engine";
 
 const RunSchema = z.object({
   topicId: z.string().optional(),
-  maxItems: z.number().int().min(1).max(30).optional(),
+  maxItems: z.number().int().min(1).max(80).optional(),
 });
 
 export async function POST(req: Request) {

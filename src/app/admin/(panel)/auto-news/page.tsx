@@ -100,7 +100,7 @@ export default function AdminAutoNewsPage() {
     enabled: true,
     autoPublish: true,
     minScore: 80,
-    maxPerRun: 20,
+    maxPerRun: 40,
     generateImage: true,
     intervalMinutes: 10,
     lastRunAt: null,
@@ -134,6 +134,7 @@ export default function AdminAutoNewsPage() {
 
   // Scan execution state
   const [runningTopicId, setRunningTopicId] = useState<string | null>(null);
+  const [scanProgress, setScanProgress] = useState<string | null>(null);
   const [lastSummary, setLastSummary] = useState<RunResultSummary | null>(null);
 
   const applyDashboardData = useCallback((d: Record<string, unknown>) => {
@@ -263,27 +264,100 @@ export default function AdminAutoNewsPage() {
 
   async function runScan(topicId?: string) {
     setRunningTopicId(topicId ?? "__ALL__");
+    setScanProgress(null);
     setLastSummary(null);
     try {
-      const res = await fetch("/api/admin/auto-news/run", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          ...(topicId ? { topicId, maxItems: 2 } : { maxItems: config.maxPerRun }),
-        }),
-      });
-      const d = await res.json();
-      if (!res.ok) {
-        toast.error(d.error || "Scan failed");
-      } else {
+      if (topicId) {
+        const res = await fetch("/api/admin/auto-news/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            topicId,
+            maxItems: Math.min(10, Math.max(1, config.maxPerRun || 10)),
+          }),
+        });
+        const d = await res.json();
+        if (!res.ok) {
+          toast.error(d.error || "Scan failed");
+        } else {
+          const s: RunResultSummary = d.summary;
+          setLastSummary(s);
+          toast.success(
+            `Scan done: ${s.published} published, ${s.drafts} draft, ${s.rejected} rejected (${s.processed} scanned)`
+          );
+          loadAll();
+        }
+        return;
+      }
+
+      // Full bulk scan runs in fast 12-article batches so Render proxy never times out
+      const targetTotal = Math.min(80, Math.max(1, config.maxPerRun || 40));
+      const BATCH_SIZE = 12;
+      const MAX_BATCHES = 8;
+      const agg: RunResultSummary = {
+        processed: 0,
+        published: 0,
+        drafts: 0,
+        rejected: 0,
+        duplicatesSkipped: 0,
+        results: [],
+      };
+      let remaining = targetTotal;
+      let batchNum = 0;
+
+      while (remaining > 0 && batchNum < MAX_BATCHES) {
+        batchNum += 1;
+        const chunk = Math.min(BATCH_SIZE, remaining);
+        setScanProgress(
+          `Batch ${batchNum} · ${agg.processed}/${targetTotal} scanned (${agg.published} live)`
+        );
+
+        const res = await fetch("/api/admin/auto-news/run", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ maxItems: chunk }),
+        });
+        const d = await res.json();
+        if (!res.ok) {
+          if (agg.processed === 0) {
+            toast.error(d.error || "Bulk scan failed");
+          } else {
+            agg.skippedReason = d.error || "Stopped mid-bulk scan";
+            setLastSummary({ ...agg });
+            toast.warning(agg.skippedReason);
+          }
+          break;
+        }
+
         const s: RunResultSummary = d.summary;
-        setLastSummary(s);
+        agg.processed += s.processed;
+        agg.published += s.published;
+        agg.drafts += s.drafts;
+        agg.rejected += s.rejected;
+        agg.duplicatesSkipped += s.duplicatesSkipped;
+        agg.results = [...agg.results, ...s.results];
+        if (s.skippedReason && !agg.skippedReason) {
+          agg.skippedReason = s.skippedReason;
+        }
+        setLastSummary({ ...agg });
+
+        const hitRateLimit = s.results.some((r) => /rate limit|429/i.test(r.reason ?? ""));
+        if (s.processed === 0 || s.skippedReason || hitRateLimit) {
+          break;
+        }
+        remaining -= Math.max(1, s.processed);
+      }
+
+      if (agg.processed > 0 || agg.duplicatesSkipped > 0) {
         toast.success(
-          `Scan done: ${s.published} published, ${s.drafts} draft, ${s.rejected} rejected`
+          `Bulk scan done: ${agg.published} published, ${agg.drafts} draft, ${agg.rejected} rejected (${agg.processed} scanned)`
         );
         loadAll();
+      } else if (agg.skippedReason) {
+        toast.info(agg.skippedReason);
       }
     } finally {
+      setScanProgress(null);
       setRunningTopicId(null);
     }
   }
@@ -317,7 +391,7 @@ export default function AdminAutoNewsPage() {
           {runningTopicId === "__ALL__" ? (
             <>
               <Loader2 className="w-4 h-4 animate-spin" />
-              Scanning &amp; Fact-Checking...
+              {scanProgress || "Scanning & Fact-Checking Bulk..."}
             </>
           ) : (
             <>
@@ -520,14 +594,14 @@ export default function AdminAutoNewsPage() {
 
           <div>
             <label className="block text-xs font-medium text-slate-600 mb-1">
-              Max Articles Per Scan (1-30 — Covers All Listed Topics)
+              Max Articles Per Scan (1-80 — Bulk Across All Sections &amp; Cities)
             </label>
             <input
               type="number"
               min={1}
-              max={30}
+              max={80}
               value={config.maxPerRun}
-              onChange={(e) => setConfig({ ...config, maxPerRun: Number(e.target.value) || 20 })}
+              onChange={(e) => setConfig({ ...config, maxPerRun: Number(e.target.value) || 40 })}
               className="w-full px-3 py-2 border border-slate-300 rounded-lg"
             />
           </div>

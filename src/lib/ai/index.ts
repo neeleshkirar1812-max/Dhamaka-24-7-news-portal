@@ -256,18 +256,31 @@ export async function aiFactCheckAndWriteNews(ctx: AutoNewsCandidateContext) {
     )}`,
     schema: AutoNewsFactCheckOutputSchema,
     maxTokens: 3200,
-    useSearch: true,
+    useSearch: ctx.relatedReports.length === 0,
   });
 
   const safeSlug = slugify(result.slug || result.title) || `news-${Date.now()}`;
-  const safeSources = result.verifiedSources.filter((s) => /^https?:\/\//i.test(s.url));
+  const safeSources = result.verifiedSources
+    .filter((s) => /^https?:\/\//i.test(s.url.trim()))
+    .map((s) => ({ ...s, url: s.url.trim() }))
+    .slice(0, 6);
 
   return {
     ...result,
+    title: result.title.trim().slice(0, 220),
+    subtitle: result.subtitle ? result.subtitle.trim().slice(0, 300) : null,
+    excerpt: result.excerpt.trim().slice(0, 420),
+    factCheckNotes: result.factCheckNotes.trim().slice(0, 500),
+    metaTitle: result.metaTitle.trim().slice(0, 70),
+    metaDescription: result.metaDescription.trim().slice(0, 165),
+    tags: result.tags.slice(0, 8),
     confidence: Math.round(result.confidence),
     slug: safeSlug,
     contentHtml: sanitizeArticleHtml(result.contentHtml),
-    aiSummaryText: result.aiSummaryBullets.map((b) => `• ${stripHtml(b)}`).join("\n"),
+    aiSummaryText: result.aiSummaryBullets
+      .slice(0, 4)
+      .map((b) => `• ${stripHtml(b)}`)
+      .join("\n"),
     verifiedSources: safeSources,
   };
 }

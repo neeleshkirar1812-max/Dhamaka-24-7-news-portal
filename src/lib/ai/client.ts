@@ -152,7 +152,13 @@ async function assertAiReady() {
 function extractJsonText(raw: string): string {
   const trimmed = raw.trim();
   const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  return fenceMatch ? fenceMatch[1].trim() : trimmed;
+  const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
+  const firstBrace = candidate.indexOf("{");
+  const lastBrace = candidate.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    return candidate.slice(firstBrace, lastBrace + 1);
+  }
+  return candidate;
 }
 
 function detectMimeType(urlOrPath: string): "image/jpeg" | "image/png" | "image/webp" {
@@ -311,7 +317,7 @@ async function callGeminiText({
         },
         {
           retries: { strategy: "none" },
-          timeout_ms: 24_000,
+          timeout_ms: candidate.withSearch ? 14_000 : 18_000,
         }
       );
 
@@ -337,8 +343,12 @@ async function callGeminiText({
       if (info.isInvalidKey) {
         throw new AiServiceError(info.detail, "API_ERROR", status || 400);
       }
-      // Retry next model/mode (including non-grounded text fallback) on 429 quota/rate limits, 503 overload, 400 tool mismatch, or 404 model unavailability
-      if (status === 429 || status === 503 || status === 400 || status === 404) {
+      const isTimeout =
+        (err as Error)?.name === "TimeoutError" ||
+        (err as Error)?.name === "AbortError" ||
+        /timeout|aborted/i.test(info.detail);
+      // Retry next model/mode (including non-grounded text fallback) on timeouts, 429, 503, 400, or 404
+      if (isTimeout || status === 429 || status === 503 || status === 400 || status === 404) {
         continue;
       }
       throw new AiServiceError(info.detail, "API_ERROR", 502);
@@ -455,7 +465,7 @@ export async function callAiStructured<T>({
           userInput: userContent,
           maxTokens,
           retryFrom,
-          useSearch,
+          useSearch: retryFrom ? false : useSearch,
         })
       : callAnthropicText({
           apiKey: status.apiKey,

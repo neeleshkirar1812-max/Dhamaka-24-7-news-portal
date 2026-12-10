@@ -206,20 +206,56 @@ export function buildFeedUrlsForTopic(topic: {
       "https://www.amarujala.com/rss/world.xml"
     );
   } else if (topic.scope === "NATIONAL") {
-    primaryUrls.push(
-      "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=hi&gl=IN&ceid=IN:hi",
-      "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=en-IN&gl=IN&ceid=IN:en",
-      "https://www.abplive.com/news/india/feed",
-      "https://www.amarujala.com/rss/india-news.xml",
-      "https://feeds.bbci.co.uk/hindi/rss.xml",
-      "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3"
-    );
+    const hint = `${topic.name} ${topic.query}`.toLowerCase();
+    if (/sport|cricket|खेल/.test(hint)) {
+      primaryUrls.push(
+        "https://news.google.com/rss/headlines/section/TOPIC/SPORTS?hl=hi&gl=IN&ceid=IN:hi",
+        "https://www.amarujala.com/rss/sports.xml",
+        "https://www.abplive.com/sports/feed",
+        `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`
+      );
+    } else if (/business|economy|market|बिजनेस/.test(hint)) {
+      primaryUrls.push(
+        "https://news.google.com/rss/headlines/section/TOPIC/BUSINESS?hl=hi&gl=IN&ceid=IN:hi",
+        "https://www.amarujala.com/rss/business.xml",
+        "https://www.abplive.com/business/feed",
+        `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`
+      );
+    } else if (/entertainment|bollywood|cinema|मनोरंजन/.test(hint)) {
+      primaryUrls.push(
+        "https://news.google.com/rss/headlines/section/TOPIC/ENTERTAINMENT?hl=hi&gl=IN&ceid=IN:hi",
+        "https://www.amarujala.com/rss/entertainment.xml",
+        "https://www.abplive.com/entertainment/feed",
+        `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`
+      );
+    } else if (/tech|technology|gadget|टेक्नोलॉजी/.test(hint)) {
+      primaryUrls.push(
+        "https://news.google.com/rss/headlines/section/TOPIC/TECHNOLOGY?hl=hi&gl=IN&ceid=IN:hi",
+        "https://www.amarujala.com/rss/technology.xml",
+        "https://www.abplive.com/technology/feed",
+        `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`
+      );
+    } else {
+      primaryUrls.push(
+        "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=hi&gl=IN&ceid=IN:hi",
+        "https://news.google.com/rss/headlines/section/TOPIC/NATION?hl=en-IN&gl=IN&ceid=IN:en",
+        "https://www.abplive.com/news/india/feed",
+        "https://www.amarujala.com/rss/india-news.xml",
+        "https://feeds.bbci.co.uk/hindi/rss.xml",
+        "https://pib.gov.in/RssMain.aspx?ModId=6&Lang=2&Regid=3"
+      );
+      if (q !== "India national government breaking news") {
+        primaryUrls.push(
+          `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`
+        );
+      }
+    }
   } else if (topic.scope === "STATE") {
     primaryUrls.push(
-      `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:3d`)}&hl=hi&gl=IN&ceid=IN:hi`,
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${q} when:2d`)}&hl=hi&gl=IN&ceid=IN:hi`,
       "https://www.abplive.com/states/madhya-pradesh/feed",
       "https://www.amarujala.com/rss/madhya-pradesh.xml",
-      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} news when:3d`)}&hl=en-IN&gl=IN&ceid=IN:en`
+      `https://news.google.com/rss/search?q=${encodeURIComponent(`${topic.name} news when:2d`)}&hl=en-IN&gl=IN&ceid=IN:en`
     );
   } else {
     // CITY: combine Google News city queries + city-filtered direct MP publisher RSS feeds (with photos/videos)
@@ -370,8 +406,23 @@ export async function fetchClusteredNewsForTopic(topic: {
     }
   }
 
-  // Prefer stories corroborated by multiple publishers first, then direct publisher media/links, then most recent
+  // Prioritize today's current breaking news first, then multi-source corroboration, then direct publisher media
+  const nowMs = Date.now();
+  const freshnessTier = (d?: Date | null): number => {
+    if (!d) return 1;
+    const ageHours = (nowMs - d.getTime()) / 3_600_000;
+    if (ageHours <= 12) return 3;
+    if (ageHours <= 24) return 2;
+    if (ageHours <= 48) return 1;
+    return 0;
+  };
+
   clusters.sort((a, b) => {
+    const aTier = freshnessTier(a.primary.publishedAt);
+    const bTier = freshnessTier(b.primary.publishedAt);
+    if (bTier !== aTier) {
+      return bTier - aTier;
+    }
     if (b.supporting.length !== a.supporting.length) {
       return b.supporting.length - a.supporting.length;
     }

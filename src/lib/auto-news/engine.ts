@@ -53,8 +53,8 @@ async function acquireLock(): Promise<boolean> {
 
   await prisma.setting.upsert({
     where: { key: "autoNewsLockUntil" },
-    update: { value: String(now + 120_000) },
-    create: { key: "autoNewsLockUntil", value: String(now + 120_000) },
+    update: { value: String(now + 260_000) },
+    create: { key: "autoNewsLockUntil", value: String(now + 260_000) },
   });
   return true;
 }
@@ -80,17 +80,39 @@ async function ensureUniqueArticleSlug(baseSlug: string): Promise<string> {
   return candidate;
 }
 
+async function upsertTagSafe(rawName: string): Promise<string | null> {
+  const name = rawName.trim();
+  if (!name) return null;
+  const tagSlug = slugify(name) || `tag-${Date.now()}`;
+  try {
+    const tag = await prisma.tag.upsert({
+      where: { slug: tagSlug },
+      update: {},
+      create: { name, slug: tagSlug },
+      select: { id: true },
+    });
+    return tag.id;
+  } catch {
+    const existing = await prisma.tag.findUnique({
+      where: { slug: tagSlug },
+      select: { id: true },
+    });
+    return existing?.id ?? null;
+  }
+}
+
 async function loadExistingFingerprints() {
   const [recentArticles, recentLogs] = await Promise.all([
     prisma.article.findMany({
       where: { deletedAt: null },
       orderBy: { createdAt: "desc" },
-      take: 120,
+      take: 250,
       select: { title: true, sourceUrls: true },
     }),
     prisma.autoNewsLog.findMany({
+      where: { outcome: { in: ["PUBLISHED", "DRAFT", "REJECTED"] } },
       orderBy: { createdAt: "desc" },
-      take: 150,
+      take: 300,
       select: { headline: true, sourcesJson: true },
     }),
   ]);
@@ -211,7 +233,7 @@ export async function runAutoNewsCycle(
   try {
     const startMs = Date.now();
     const softDeadlineMs =
-      options.trigger === "daemon" || options.trigger === "scheduler" ? 210_000 : 75_000;
+      options.trigger === "daemon" || options.trigger === "scheduler" ? 240_000 : 62_000;
 
     const topics = options.topicId
       ? await prisma.autoNewsTopic.findMany({
@@ -229,8 +251,8 @@ export async function runAutoNewsCycle(
       return summary;
     }
 
-    const defaultAllCount = Math.max(config.maxPerRun, topics.length);
-    const targetLimit = Math.min(30, Math.max(1, options.maxItems ?? defaultAllCount));
+    const defaultAllCount = Math.max(config.maxPerRun, topics.length * 2);
+    const targetLimit = Math.min(80, Math.max(1, options.maxItems ?? defaultAllCount));
 
     const { seenUrls, seenTitles } = await loadExistingFingerprints();
 
@@ -239,45 +261,67 @@ export async function runAutoNewsCycle(
     for (let i = 0; i < topics.length; i += 4) {
       const batch = topics.slice(i, i + 4);
       const batchRes = await Promise.all(
-        batch.map(async (topic) => {
-          const clusters = await fetchClusteredNewsForTopic(topic);
-          await prisma.autoNewsTopic.update({
-            where: { id: topic.id },
-            data: { lastRunAt: new Date() },
-          });
-          return { topic, clusters };
-        })
+        batch.map(async (topic) => ({
+          topic,
+          clusters: await fetchClusteredNewsForTopic(topic),
+        }))
       );
       topicClusters.push(...batchRes);
     }
 
-    let rateLimited = false;
-    for (const { topic, clusters } of topicClusters) {
-      if (summary.processed >= targetLimit || rateLimited) break;
-      if (Date.now() - startMs > softDeadlineMs) break;
-      if (clusters.length === 0) continue;
+    // Build round-robin candidate queue across ALL topics so every listed region & category gets bulk fresh stories
+    const perTopicCap = options.topicId
+      ? targetLimit
+      : Math.max(4, Math.ceil(targetLimit / Math.max(1, topics.length)) + 3);
 
-      let topicHandled = 0;
-      const perTopicCap = options.topicId ? targetLimit : 1;
-
+    const topicPools = topicClusters.map(({ topic, clusters }) => {
+      const fresh: FeedCluster[] = [];
       for (const cluster of clusters) {
-        if (summary.processed >= targetLimit || topicHandled >= perTopicCap || rateLimited) break;
-        if (Date.now() - startMs > softDeadlineMs) break;
-
+        if (fresh.length >= perTopicCap) break;
         if (isDuplicateCluster(cluster, seenUrls, seenTitles)) {
           summary.duplicatesSkipped += 1;
           continue;
         }
-
-        // Reserve title & url in memory so same cycle never picks overlap
         seenUrls.add(cluster.primary.link.split("?")[0]);
         seenTitles.push(cluster.primary.title);
+        fresh.push(cluster);
+      }
+      return { topic, fresh, index: 0 };
+    });
 
-        summary.processed += 1;
-        topicHandled += 1;
-        if (summary.processed > 1) {
-          await new Promise((r) => setTimeout(r, 1200));
+    const queuedJobs: Array<{ topic: (typeof topics)[number]; cluster: FeedCluster }> = [];
+    while (queuedJobs.length < targetLimit) {
+      let pickedInWave = false;
+      for (const pool of topicPools) {
+        if (queuedJobs.length >= targetLimit) break;
+        if (pool.index < pool.fresh.length) {
+          queuedJobs.push({ topic: pool.topic, cluster: pool.fresh[pool.index] });
+          pool.index += 1;
+          pickedInWave = true;
         }
+      }
+      if (!pickedInWave) break;
+    }
+
+    const touchedTopicIds = new Set<string>(
+      topicPools.filter((p) => p.fresh.length === 0).map((p) => p.topic.id)
+    );
+    const revalidatedSlugs = new Set<string>();
+    const revalidatedCategorySlugs = new Set<string>();
+
+    let cursor = 0;
+    let rateLimited = false;
+
+    async function processNextJob(): Promise<void> {
+      while (true) {
+        if (rateLimited || Date.now() - startMs > softDeadlineMs) return;
+        const idx = cursor;
+        cursor += 1;
+        if (idx >= queuedJobs.length) return;
+
+        const { topic, cluster } = queuedJobs[idx];
+        touchedTopicIds.add(topic.id);
+        summary.processed += 1;
 
         try {
           const verified = await aiFactCheckAndWriteNews({
@@ -429,63 +473,61 @@ export async function runAutoNewsCycle(
           }
 
           const galleryImagesJson = serializeGalleryImages(extractedMedia.galleryImages);
-          const uniqueSlug = await ensureUniqueArticleSlug(verified.slug);
+          let uniqueSlug = await ensureUniqueArticleSlug(verified.slug);
 
-          // Resolve tags safely
+          // Resolve tags cleanly without parallel unique collisions
           const tagConnects: { tagId: string }[] = [];
           for (const rawTag of verified.tags.slice(0, 6)) {
-            const name = rawTag.trim();
-            if (!name) continue;
-            const tagSlug = slugify(name) || `tag-${Date.now()}`;
-            const tag = await prisma.tag.upsert({
-              where: { slug: tagSlug },
-              update: {},
-              create: { name, slug: tagSlug },
-            });
-            tagConnects.push({ tagId: tag.id });
+            const tagId = await upsertTagSafe(rawTag);
+            if (tagId) tagConnects.push({ tagId });
           }
 
-          const createdArticle = await prisma.article.create({
-            data: {
-              title: verified.title,
-              slug: uniqueSlug,
-              subtitle: verified.subtitle || null,
-              excerpt: verified.excerpt,
-              content: verified.contentHtml,
-              featuredImage: featuredImageUrl,
-              galleryImages: galleryImagesJson,
-              videoUrl: extractedMedia.videoUrl,
-              imageAlt: featuredImageUrl ? verified.title : null,
-              imageCaption: featuredImageUrl
-                ? extractedMedia.sourcePhotoCount > 0
-                  ? `${topic.name} — स्रोत: ${cluster.primary.publisher}`
-                  : `${topic.name} — AI संपादकीय चित्र`
-                : null,
-              status,
-              isBreaking: status === "PUBLISHED" ? Boolean(verified.isBreaking) : false,
-              isFeatured: false,
-              authorName: "धमाका 24*7 AI न्यूज़ डेस्क",
-              categoryId: topic.categoryId,
-              metaTitle: verified.metaTitle.slice(0, 100),
-              metaDescription: verified.metaDescription.slice(0, 220),
-              aiSummary: verified.aiSummaryText,
-              aiAssisted: true,
-              factCheckStatus: verified.verification,
-              factCheckScore: verified.confidence,
-              factCheckNotes: verified.factCheckNotes,
-              sourceUrls: sourcesJson,
-              publishedAt: status === "PUBLISHED" ? new Date() : null,
-              tags: { create: tagConnects },
-            },
+          const buildCreateData = (slugValue: string) => ({
+            title: verified.title,
+            slug: slugValue,
+            subtitle: verified.subtitle || null,
+            excerpt: verified.excerpt,
+            content: verified.contentHtml,
+            featuredImage: featuredImageUrl,
+            galleryImages: galleryImagesJson,
+            videoUrl: extractedMedia.videoUrl,
+            imageAlt: featuredImageUrl ? verified.title : null,
+            imageCaption: featuredImageUrl
+              ? extractedMedia.sourcePhotoCount > 0
+                ? `${topic.name} — स्रोत: ${cluster.primary.publisher}`
+                : `${topic.name} — AI संपादकीय चित्र`
+              : null,
+            status,
+            isBreaking: status === "PUBLISHED" ? Boolean(verified.isBreaking) : false,
+            isFeatured: false,
+            authorName: "धमाका 24*7 AI न्यूज़ डेस्क",
+            categoryId: topic.categoryId,
+            metaTitle: verified.metaTitle.slice(0, 100),
+            metaDescription: verified.metaDescription.slice(0, 220),
+            aiSummary: verified.aiSummaryText,
+            aiAssisted: true,
+            factCheckStatus: verified.verification,
+            factCheckScore: verified.confidence,
+            factCheckNotes: verified.factCheckNotes,
+            sourceUrls: sourcesJson,
+            publishedAt: status === "PUBLISHED" ? new Date() : null,
+            tags: { create: tagConnects },
           });
+
+          let createdArticle;
+          try {
+            createdArticle = await prisma.article.create({ data: buildCreateData(uniqueSlug) });
+          } catch {
+            uniqueSlug = `${uniqueSlug.slice(0, 78)}-${Date.now().toString(36)}`;
+            createdArticle = await prisma.article.create({ data: buildCreateData(uniqueSlug) });
+          }
 
           seenTitles.push(createdArticle.title);
 
           if (status === "PUBLISHED") {
             summary.published += 1;
-            revalidatePath("/");
-            revalidatePath(`/news/${createdArticle.slug}`);
-            revalidatePath(`/category/${topic.category.slug}`);
+            revalidatedSlugs.add(createdArticle.slug);
+            revalidatedCategorySlugs.add(topic.category.slug);
           } else {
             summary.drafts += 1;
           }
@@ -557,6 +599,26 @@ export async function runAutoNewsCycle(
             reason: msg,
           });
         }
+      }
+    }
+
+    const workerCount = Math.min(4, queuedJobs.length);
+    await Promise.all(Array.from({ length: workerCount }, () => processNextJob()));
+
+    if (touchedTopicIds.size > 0) {
+      await prisma.autoNewsTopic.updateMany({
+        where: { id: { in: Array.from(touchedTopicIds) } },
+        data: { lastRunAt: new Date() },
+      });
+    }
+
+    if (summary.published > 0) {
+      revalidatePath("/");
+      for (const slug of revalidatedSlugs) {
+        revalidatePath(`/news/${slug}`);
+      }
+      for (const catSlug of revalidatedCategorySlugs) {
+        revalidatePath(`/category/${catSlug}`);
       }
     }
 
