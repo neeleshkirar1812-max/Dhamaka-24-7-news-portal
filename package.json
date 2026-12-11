@@ -8,7 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "seed": "tsx prisma/seed.ts",
-    "render-build": "node scripts/prepare-db.mjs && npx prisma generate && npx prisma db push && npm run seed && npm run build"
+    "render-build": "node scripts/prepare-db.mjs && npx prisma generate && npx prisma db push && npm run seed && npm run build",
+    "aws-build": "node scripts/prepare-db.mjs postgresql && npx prisma generate && npm run build",
+    "aws-start": "node scripts/prepare-db.mjs && npx prisma db push --skip-generate && npm run seed && npm run start"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

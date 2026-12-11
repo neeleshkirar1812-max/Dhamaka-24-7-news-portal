@@ -509,7 +509,7 @@ async function main() {
     { key: "siteTagline", value: "मध्य प्रदेश, देश और दुनिया की ताजा खबरें" },
     { key: "adsEnabled", value: "true" },
     { key: "aiEnabled", value: "true" },
-    { key: "aiDailyLimit", value: process.env.AI_DAILY_LIMIT || "200" },
+    { key: "aiDailyLimit", value: process.env.AI_DAILY_LIMIT || "2000" },
     { key: "adsenseClientId", value: process.env.ADSENSE_CLIENT_ID || "" },
     {
       key: "adsTxt",

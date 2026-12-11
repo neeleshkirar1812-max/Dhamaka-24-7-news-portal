@@ -1,0 +1,30 @@
+version: 1.0
+runtime: nodejs22
+build:
+  commands:
+    pre-build:
+      - npm install --include=dev
+    build:
+      - node scripts/prepare-db.mjs postgresql
+      - npx prisma generate
+      - NODE_OPTIONS="--max-old-space-size=1536" npm run build
+run:
+  runtime-version: "22"
+  command: sh -c "node scripts/prepare-db.mjs && npx prisma db push --skip-generate && npm run seed && npx next start -H 0.0.0.0 -p \${PORT:-3000}"
+  network:
+    port: 3000
+  env:
+    - name: NODE_ENV
+      value: production
+    - name: HOSTNAME
+      value: 0.0.0.0
+    - name: PORT
+      value: "3000"
+    - name: AI_PROVIDER
+      value: auto
+    - name: GEMINI_MODEL
+      value: gemini-3.5-flash-lite
+    - name: AI_DAILY_LIMIT
+      value: "2000"
+    - name: STORAGE_PROVIDER
+      value: cloudinary
