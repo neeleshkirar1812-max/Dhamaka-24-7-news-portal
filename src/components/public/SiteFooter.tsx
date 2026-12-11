@@ -27,8 +27,13 @@ export async function SiteFooter({ siteName }: { siteName?: string }) {
             </ul>
           </div>
           <div>
-            <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">अन्य लिंक</h4>
+            <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">जानकारी और नीति</h4>
             <ul className="space-y-1.5 text-xs">
+              <li><Link href="/about" className="hover:text-white">हमारे बारे में (About Us)</Link></li>
+              <li><Link href="/contact" className="hover:text-white">संपर्क करें (Contact Us)</Link></li>
+              <li><Link href="/privacy-policy" className="hover:text-white">गोपनीयता नीति (Privacy Policy)</Link></li>
+              <li><Link href="/terms" className="hover:text-white">नियम और शर्तें (Terms)</Link></li>
+              <li><Link href="/disclaimer" className="hover:text-white">अस्वीकरण (Disclaimer)</Link></li>
               <li><Link href="/sitemap.xml" className="hover:text-white">Sitemap</Link></li>
               <li><Link href="/news-sitemap.xml" className="hover:text-white">Google News Sitemap</Link></li>
               <li><Link href="/rss.xml" className="hover:text-white">RSS Feed</Link></li>

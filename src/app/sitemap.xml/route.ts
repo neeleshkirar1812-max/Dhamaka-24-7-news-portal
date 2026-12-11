@@ -27,8 +27,12 @@ export async function GET() {
     }),
   ]);
 
+  const staticPages = ["about", "contact", "privacy-policy", "terms", "disclaimer"];
   const urls = [
     `<url><loc>${base}/</loc><lastmod>${nowIso}</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    ...staticPages.map(
+      (p) => `<url><loc>${base}/${p}</loc><lastmod>${nowIso}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`
+    ),
     ...categories.map(
       (c) => `<url><loc>${base}/category/${c.slug}</loc><lastmod>${nowIso}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`
     ),
