@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrendingUp } from "lucide-react";
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import {
   LATEST_ORDER,
@@ -24,9 +25,26 @@ export async function generateMetadata({
   const { slug } = await params;
   const cat = await prisma.category.findUnique({ where: { slug } });
   if (!cat) return {};
+  const title = `${cat.name} समाचार (News)`;
+  const description = `${cat.name} की ताजा और बड़ी खबरें, विश्लेषण और विशेष रिपोर्ट।`;
+  const url = `${env.siteUrl}/category/${cat.slug}`;
   return {
-    title: `${cat.name} समाचार (News)`,
-    description: `${cat.name} की ताजा और बड़ी खबरें, विश्लेषण और विशेष रिपोर्ट।`,
+    title,
+    description,
+    alternates: { canonical: url },
+    openGraph: {
+      type: "website",
+      locale: "hi_IN",
+      url,
+      siteName: "धमाका 24*7",
+      title,
+      description,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+    },
   };
 }
 
@@ -61,8 +79,36 @@ export default async function CategoryPage({
     getTrendingArticles(6),
   ]);
 
+  const catUrl = `${env.siteUrl}/category/${category.slug}`;
+  const catJsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "CollectionPage",
+        "@id": catUrl,
+        url: catUrl,
+        name: `${category.name} समाचार`,
+        inLanguage: "hi",
+        isPartOf: { "@id": `${env.siteUrl}/#website` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "होम", item: env.siteUrl },
+          { "@type": "ListItem", position: 2, name: category.name, item: catUrl },
+        ],
+      },
+    ],
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(catJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <SiteHeader activeSlug={slug} />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 space-y-6">

@@ -102,22 +102,45 @@ export default async function ArticleDetailPage({
   const canonicalUrl = `${env.siteUrl}/news/${article.slug}`;
   const photoSlides = buildArticlePhotoSlides(article);
 
+  const catUrl = `${env.siteUrl}/category/${article.category.slug}`;
   const jsonLd = {
     "@context": "https://schema.org",
-    "@type": "NewsArticle",
-    headline: article.title,
-    description: article.metaDescription || article.excerpt || "",
-    image: photoSlides.map((s) => s.url),
-    datePublished: (article.publishedAt ?? article.createdAt).toISOString(),
-    dateModified: article.updatedAt.toISOString(),
-    author: {
-      "@type": "Person",
-      name: article.authorName,
-    },
-    mainEntityOfPage: {
-      "@type": "WebPage",
-      "@id": canonicalUrl,
-    },
+    "@graph": [
+      {
+        "@type": "NewsArticle",
+        headline: article.title,
+        description: article.metaDescription || article.excerpt || "",
+        image: photoSlides.map((s) => s.url),
+        datePublished: (article.publishedAt ?? article.createdAt).toISOString(),
+        dateModified: article.updatedAt.toISOString(),
+        inLanguage: "hi",
+        articleSection: article.category.name,
+        isAccessibleForFree: true,
+        keywords: article.tags.map((t) => t.tag.name).join(", ") || undefined,
+        author: {
+          "@type": "Person",
+          name: article.authorName,
+        },
+        publisher: {
+          "@type": "NewsMediaOrganization",
+          "@id": `${env.siteUrl}/#organization`,
+          name: "धमाका 24*7",
+          url: env.siteUrl,
+        },
+        mainEntityOfPage: {
+          "@type": "WebPage",
+          "@id": canonicalUrl,
+        },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "होम", item: env.siteUrl },
+          { "@type": "ListItem", position: 2, name: article.category.name, item: catUrl },
+          { "@type": "ListItem", position: 3, name: article.title, item: canonicalUrl },
+        ],
+      },
+    ],
   };
 
   return (

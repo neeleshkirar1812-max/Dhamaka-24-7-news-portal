@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { LATEST_ORDER, PUBLIC_ARTICLE_WHERE } from "@/lib/news-queries";
@@ -6,6 +7,11 @@ import { SiteFooter } from "@/components/public/SiteFooter";
 import { ArticleCard } from "@/components/public/ArticleCard";
 
 export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "खबरें खोजें",
+  robots: { index: false, follow: true },
+};
 
 function buildSearchVariants(query: string): string[] {
   const trimmed = query.trim();

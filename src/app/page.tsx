@@ -1,5 +1,7 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Flame, TrendingUp, MapPin, Search } from "lucide-react";
+import { env } from "@/lib/env";
 import { publishScheduledArticles } from "@/lib/scheduler";
 import {
   formatTimeAgo,
@@ -15,6 +17,27 @@ import { ArticlePhotoSlider } from "@/components/public/ArticlePhotoSlider";
 import { buildArticlePhotoSlides } from "@/lib/article-gallery";
 
 export const revalidate = 60;
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: env.siteUrl,
+  },
+  openGraph: {
+    type: "website",
+    locale: "hi_IN",
+    url: env.siteUrl,
+    siteName: "धमाका 24*7",
+    title: "धमाका 24*7 | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
+    description:
+      "धमाका 24*7 — मध्य प्रदेश के सभी शहरों (भोपाल, इंदौर, ग्वालियर, जबलपुर, उज्जैन) और देश-दुनिया की ताजा खबरें, विश्लेषण और ब्रेकिंग न्यूज़।",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "धमाका 24*7 | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
+    description:
+      "मध्य प्रदेश, देश और दुनिया की ताजा और सत्यापित खबरें।",
+  },
+};
 
 export default async function HomePage() {
   await publishScheduledArticles().catch(() => {});
@@ -38,8 +61,25 @@ export default async function HomePage() {
     };
   });
 
+  const itemListJsonLd = {
+    "@context": "https://schema.org",
+    "@type": "ItemList",
+    itemListElement: heroStories.slice(0, 10).map((s, idx) => ({
+      "@type": "ListItem",
+      position: idx + 1,
+      url: `${env.siteUrl}${s.href}`,
+      name: s.title,
+    })),
+  };
+
   return (
     <div className="min-h-screen flex flex-col">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(itemListJsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
       <SiteHeader />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-4 py-6 space-y-8">

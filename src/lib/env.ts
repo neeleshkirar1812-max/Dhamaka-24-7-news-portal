@@ -38,6 +38,7 @@ export const env = {
   cloudinaryApiKey: process.env.CLOUDINARY_API_KEY ?? "",
   cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET ?? "",
   cronSecret: process.env.CRON_SECRET ?? "",
+  googleSiteVerification: process.env.GOOGLE_SITE_VERIFICATION ?? "",
 };
 
 export const USE_SECURE_AUTH_COOKIE =
