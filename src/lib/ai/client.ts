@@ -25,7 +25,7 @@ export type AiUserInput =
     };
 
 let cachedAnthropic: { key: string; client: Anthropic } | null = null;
-let cachedGemini: { key: string; client: GoogleGenAI } | null = null;
+const cachedGeminiClients = new Map<string, GoogleGenAI>();
 
 function cleanKey(raw: string | undefined): string {
   return (raw ?? "").trim().replace(/^["']|["']$/g, "").trim();
@@ -78,17 +78,17 @@ function getAnthropicClient(apiKey: string): Anthropic {
   return cachedAnthropic.client;
 }
 
-function getGeminiClient(apiKey: string): GoogleGenAI {
+function getGeminiClient(apiKey: string, apiVersion: "v1" | "v1beta" = "v1"): GoogleGenAI {
   if (typeof window !== "undefined") {
     throw new Error("AI client must only be used on the server.");
   }
-  if (!cachedGemini || cachedGemini.key !== apiKey) {
-    cachedGemini = {
-      key: apiKey,
-      client: new GoogleGenAI({ apiKey }),
-    };
+  const cacheKey = `${apiVersion}:${apiKey}`;
+  let client = cachedGeminiClients.get(cacheKey);
+  if (!client) {
+    client = new GoogleGenAI({ apiKey, apiVersion });
+    cachedGeminiClients.set(cacheKey, client);
   }
-  return cachedGemini.client;
+  return client;
 }
 
 export async function getAiStatus() {
@@ -149,7 +149,23 @@ async function assertAiReady() {
   return { ...status, apiKey: resolved.apiKey };
 }
 
-function repairJsonString(raw: string): string {
+function isStructuralClosingQuote(raw: string, quoteIdx: number): boolean {
+  let j = quoteIdx + 1;
+  while (j < raw.length && /\s/.test(raw[j])) j += 1;
+  if (j >= raw.length) return true;
+  const nextCh = raw[j];
+  if (nextCh === ":" || nextCh === "}" || nextCh === "]") return true;
+  if (nextCh === ",") {
+    let k = j + 1;
+    while (k < raw.length && /\s/.test(raw[k])) k += 1;
+    if (k >= raw.length) return true;
+    const afterComma = raw[k];
+    return afterComma === '"' || afterComma === "}" || afterComma === "]" || afterComma === "{" || afterComma === "[";
+  }
+  return false;
+}
+
+export function repairJsonString(raw: string, escapeInnerQuotes = false): string {
   let out = "";
   let inString = false;
   let escaped = false;
@@ -166,6 +182,10 @@ function repairJsonString(raw: string): string {
       continue;
     }
     if (ch === '"') {
+      if (inString && escapeInnerQuotes && !isStructuralClosingQuote(raw, i)) {
+        out += '\\"';
+        continue;
+      }
       inString = !inString;
       out += ch;
       continue;
@@ -201,13 +221,16 @@ function extractJsonText(raw: string): string {
   return candidate;
 }
 
-function parseJsonWithRepair(raw: string): unknown {
+export function parseJsonWithRepair(raw: string): unknown {
   const slice = extractJsonText(raw);
   try {
     return JSON.parse(slice);
   } catch {
-    const repaired = repairJsonString(slice);
-    return JSON.parse(repaired);
+    try {
+      return JSON.parse(repairJsonString(slice, false));
+    } catch {
+      return JSON.parse(repairJsonString(slice, true));
+    }
   }
 }
 
@@ -305,8 +328,6 @@ async function callGeminiText({
   retryFrom?: string;
   useSearch?: boolean;
 }): Promise<string> {
-  const gemini = getGeminiClient(apiKey);
-
   const textPrompt = typeof userInput === "string" ? userInput : userInput.text;
   const finalPrompt = retryFrom
     ? `${textPrompt}\n\nPrevious invalid output:\n${retryFrom}\n\nYour previous output was not valid JSON matching the required schema. Return ONLY valid JSON.`
@@ -342,20 +363,42 @@ async function callGeminiText({
 
   const searchModels = Array.from(new Set([model, "gemini-3.5-flash-lite"]));
   const textModels = Array.from(new Set([model, "gemini-3.5-flash-lite", "gemini-4-hydrogen"]));
-  const candidates: Array<{ model: string; withSearch: boolean; useJsonMime: boolean }> = useSearch
+  const candidates: Array<{
+    model: string;
+    withSearch: boolean;
+    useJsonMime: boolean;
+    apiVersion: "v1" | "v1beta";
+  }> = useSearch
     ? [
-        ...searchModels.map((m) => ({ model: m, withSearch: true, useJsonMime: false })),
-        ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
+        ...searchModels.map((m) => ({
+          model: m,
+          withSearch: true,
+          useJsonMime: false,
+          apiVersion: "v1" as const,
+        })),
+        ...textModels.map((m) => ({
+          model: m,
+          withSearch: false,
+          useJsonMime: true,
+          apiVersion: "v1beta" as const,
+        })),
+        { model: textModels[0], withSearch: false, useJsonMime: false, apiVersion: "v1" },
       ]
     : [
-        ...textModels.map((m) => ({ model: m, withSearch: false, useJsonMime: true })),
-        { model: textModels[0], withSearch: false, useJsonMime: false },
+        ...textModels.map((m) => ({
+          model: m,
+          withSearch: false,
+          useJsonMime: true,
+          apiVersion: "v1beta" as const,
+        })),
+        { model: textModels[0], withSearch: false, useJsonMime: false, apiVersion: "v1" },
       ];
 
   let lastErr: unknown;
   for (const candidate of candidates) {
     try {
-      const interaction = await gemini.interactions.create(
+      const client = getGeminiClient(apiKey, candidate.apiVersion);
+      const interaction = await client.interactions.create(
         {
           model: candidate.model,
           system_instruction: system,
