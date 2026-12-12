@@ -9,6 +9,7 @@ import {
   ExternalLink,
   FileText,
   FolderTree,
+  Home,
   Image as ImageIcon,
   LayoutDashboard,
   LogOut,
@@ -76,11 +77,19 @@ export function AdminShell({
         <div className="p-3 border-t border-slate-800 space-y-2">
           <Link
             href="/"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800"
+          >
+            <Home className="w-3.5 h-3.5 text-red-400" />
+            Home Page (View Site)
+          </Link>
+          <Link
+            href="/"
             target="_blank"
-            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-300 hover:bg-slate-800"
+            rel="noopener noreferrer"
+            className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-400 hover:bg-slate-800"
           >
             <ExternalLink className="w-3.5 h-3.5" />
-            View Public Site
+            Open Site in New Tab
           </Link>
           <button
             onClick={() => signOut({ callbackUrl: "/admin/login" })}
@@ -93,14 +102,21 @@ export function AdminShell({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <header className="h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 sm:gap-3">
             <span className="font-semibold text-sm text-slate-700 md:hidden">Newsroom CMS</span>
             <Link
               href="/admin/articles/new"
-              className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white text-xs font-semibold rounded-md transition"
+              className="px-3 py-1.5 bg-red-700 hover:bg-red-800 text-white text-xs font-semibold rounded-md transition whitespace-nowrap"
             >
               + New Article
+            </Link>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-800 text-xs font-semibold rounded-md transition whitespace-nowrap"
+            >
+              <Home className="w-3.5 h-3.5 text-red-700" />
+              <span>Home Page</span>
             </Link>
           </div>
           <div className="flex items-center gap-4 text-xs text-slate-600">

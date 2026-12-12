@@ -1,9 +1,10 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { signIn } from "next-auth/react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Lock, Mail, Newspaper } from "lucide-react";
+import { Home, Lock, Mail, Newspaper } from "lucide-react";
 
 function LoginForm() {
   const router = useRouter();
@@ -114,6 +115,16 @@ function LoginForm() {
             {loading ? "Signing in..." : "Sign In"}
           </button>
         </form>
+
+        <div className="mt-5 pt-4 border-t border-slate-200 text-center">
+          <Link
+            href="/"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-red-700 transition"
+          >
+            <Home className="w-4 h-4" />
+            <span>होम पेज पर जाएं (Go to Home Page)</span>
+          </Link>
+        </div>
       </div>
     </div>
   );
