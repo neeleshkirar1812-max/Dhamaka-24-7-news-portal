@@ -10,14 +10,17 @@ const adsenseId = /^ca-pub-\d{10,20}$/.test(env.adsenseClientId.trim())
 export const metadata: Metadata = {
   metadataBase: new URL(env.siteUrl),
   title: {
-    default: "धमाका 24*7 | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
-    template: "%s | धमाका 24*7",
+    default: "धमाका 24*7 न्यूज़ (Dhamaka News) | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
+    template: "%s | धमाका 24*7 (Dhamaka News)",
   },
   description:
-    "धमाका 24*7 — मध्य प्रदेश के सभी शहरों (भोपाल, इंदौर, ग्वालियर, जबलपुर, उज्जैन, रहटगांव) और देश-दुनिया की ताजा खबरें, विश्लेषण और ब्रेकिंग न्यूज़।",
+    "Dhamaka News (धमाका 24*7) — मध्य प्रदेश के सभी शहरों (भोपाल, इंदौर, ग्वालियर, जबलपुर, उज्जैन, रहटगांव) और देश-दुनिया की ताजा हिंदी खबरें, विश्लेषण और ब्रेकिंग न्यूज़।",
   keywords: [
+    "Dhamaka News",
+    "Dhamaka 24x7 News",
+    "Dhamaka 24*7",
     "धमाका 24*7",
-    "Dhamaka 24x7",
+    "धमाका न्यूज़",
     "मध्य प्रदेश समाचार",
     "MP News Hindi",
     "भोपाल न्यूज़",
@@ -41,16 +44,16 @@ export const metadata: Metadata = {
     type: "website",
     locale: "hi_IN",
     url: env.siteUrl,
-    siteName: "धमाका 24*7",
-    title: "धमाका 24*7 | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
+    siteName: "धमाका 24*7 (Dhamaka News)",
+    title: "धमाका 24*7 न्यूज़ (Dhamaka News) | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
     description:
-      "मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
   },
   twitter: {
     card: "summary_large_image",
-    title: "धमाका 24*7 | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
+    title: "धमाका 24*7 न्यूज़ (Dhamaka News) | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
     description:
-      "मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
   },
   alternates: {
     types: {
@@ -85,7 +88,7 @@ export default function RootLayout({
         "@type": "NewsMediaOrganization",
         "@id": `${env.siteUrl}/#organization`,
         name: "धमाका 24*7",
-        alternateName: "Dhamaka 24*7",
+        alternateName: ["Dhamaka News", "Dhamaka 24x7", "Dhamaka 24x7 News"],
         url: env.siteUrl,
         inLanguage: "hi",
         areaServed: "IN",
@@ -94,7 +97,8 @@ export default function RootLayout({
         "@type": "WebSite",
         "@id": `${env.siteUrl}/#website`,
         url: env.siteUrl,
-        name: "धमाका 24*7",
+        name: "धमाका 24*7 (Dhamaka News)",
+        alternateName: "Dhamaka News",
         inLanguage: "hi",
         publisher: { "@id": `${env.siteUrl}/#organization` },
         potentialAction: {
