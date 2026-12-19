@@ -14,7 +14,61 @@ interface AdSlotClientProps {
   placementKey: string;
   type: "ADSENSE" | "CUSTOM";
   adCode?: string | null;
+  adsenseClientId?: string;
   ads: AdItem[];
+}
+
+interface ParsedAdSenseUnit {
+  adClient: string;
+  adSlot: string;
+  adFormat?: string;
+  adLayout?: string;
+  adLayoutKey?: string;
+  fullWidthResponsive?: string;
+}
+
+function extractAttr(html: string, name: string): string | undefined {
+  const m = html.match(new RegExp(`${name}=["']([^"']+)["']`, "i"));
+  return m?.[1]?.trim();
+}
+
+function parseAdSenseSnippet(
+  raw: string | null | undefined,
+  fallbackClient?: string
+): ParsedAdSenseUnit | null {
+  const trimmed = (raw ?? "").trim();
+  if (!trimmed) return null;
+
+  const cleanClient = /^ca-pub-\d{10,20}$/.test((fallbackClient ?? "").trim())
+    ? fallbackClient!.trim()
+    : "";
+
+  // Case 1: Admin entered just a numeric AdSense Ad Unit Slot ID
+  if (/^\d{6,20}$/.test(trimmed) && cleanClient) {
+    return {
+      adClient: cleanClient,
+      adSlot: trimmed,
+      adFormat: "auto",
+      fullWidthResponsive: "true",
+    };
+  }
+
+  // Case 2: Full AdSense HTML snippet containing <ins class="adsbygoogle" ...>
+  if (/adsbygoogle/i.test(trimmed) && /<ins\b/i.test(trimmed)) {
+    const adClient = extractAttr(trimmed, "data-ad-client") || cleanClient;
+    const adSlot = extractAttr(trimmed, "data-ad-slot") || "";
+    if (!adClient || !adSlot) return null;
+    return {
+      adClient,
+      adSlot,
+      adFormat: extractAttr(trimmed, "data-ad-format") || "auto",
+      adLayout: extractAttr(trimmed, "data-ad-layout"),
+      adLayoutKey: extractAttr(trimmed, "data-ad-layout-key"),
+      fullWidthResponsive: extractAttr(trimmed, "data-full-width-responsive") || "true",
+    };
+  }
+
+  return null;
 }
 
 const SLOT_CONTAINER_CLASS: Record<string, string> = {
@@ -44,15 +98,18 @@ export function AdSlotClient({
   placementKey,
   type,
   adCode,
+  adsenseClientId,
   ads,
 }: AdSlotClientProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const adsenseWrapRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
   const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const trackedIdsRef = useRef<Set<string>>(new Set());
 
   const currentAd = ads.length > 0 ? ads[activeIndex % ads.length] : null;
+  const parsedAdSense = type === "ADSENSE" ? parseAdSenseSnippet(adCode, adsenseClientId) : null;
 
   // Observe container entering viewport
   useEffect(() => {
@@ -92,6 +149,21 @@ export function AdSlotClient({
     }).catch(() => {});
   }, [visible, type, placementId, currentAd?.id]);
 
+  // Initialize AdSense <ins> slot once mounted in the DOM (scripts in innerHTML don't run in React)
+  useEffect(() => {
+    if (!visible || type !== "ADSENSE" || !parsedAdSense) return;
+    const ins = adsenseWrapRef.current?.querySelector("ins.adsbygoogle");
+    if (!ins || ins.getAttribute("data-adsbygoogle-status")) return;
+
+    try {
+      const w = window as unknown as { adsbygoogle?: unknown[] };
+      w.adsbygoogle = w.adsbygoogle || [];
+      w.adsbygoogle.push({});
+    } catch {
+      // AdSense script blocked or not yet loaded
+    }
+  }, [visible, type, parsedAdSense]);
+
   // Auto-rotate multiple active ads on the same placement
   useEffect(() => {
     if (!visible || type !== "CUSTOM" || ads.length <= 1 || paused) return;
@@ -122,7 +194,7 @@ export function AdSlotClient({
       ref={containerRef}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`flex flex-col items-center justify-center overflow-hidden ${sizeClass}`}
+      className={`w-full min-w-0 flex flex-col items-stretch justify-center ${sizeClass}`}
     >
       {visible && type === "CUSTOM" && currentAd && (
         <div className="w-full text-center">
@@ -163,9 +235,28 @@ export function AdSlotClient({
         </div>
       )}
 
-      {visible && type === "ADSENSE" && adCode && (
+      {visible && type === "ADSENSE" && parsedAdSense && (
+        <div ref={adsenseWrapRef} className="w-full min-w-0 text-center">
+          <span className="block text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">
+            Advertisement
+          </span>
+          <ins
+            key={`${placementKey}-${parsedAdSense.adSlot}`}
+            className="adsbygoogle"
+            style={{ display: "block", width: "100%" }}
+            data-ad-client={parsedAdSense.adClient}
+            data-ad-slot={parsedAdSense.adSlot}
+            data-ad-format={parsedAdSense.adFormat || "auto"}
+            {...(parsedAdSense.adLayout ? { "data-ad-layout": parsedAdSense.adLayout } : {})}
+            {...(parsedAdSense.adLayoutKey ? { "data-ad-layout-key": parsedAdSense.adLayoutKey } : {})}
+            data-full-width-responsive={parsedAdSense.fullWidthResponsive || "true"}
+          />
+        </div>
+      )}
+
+      {visible && type === "ADSENSE" && !parsedAdSense && adCode && (
         <div
-          className="w-full text-center"
+          className="w-full min-w-0 text-center"
           dangerouslySetInnerHTML={{ __html: adCode }}
         />
       )}

@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
 import { AdSlotClient } from "./AdSlotClient";
 
@@ -50,6 +51,7 @@ export async function AdSlot({
       placementKey={slot.key}
       type={slot.type as "ADSENSE" | "CUSTOM"}
       adCode={slot.adCode}
+      adsenseClientId={env.adsenseClientId}
       ads={activeAds}
     />
   );

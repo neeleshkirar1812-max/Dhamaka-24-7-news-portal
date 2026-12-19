@@ -447,7 +447,12 @@ export default function AdminAdsPage() {
 
       {/* Placement Configuration */}
       <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
-        <h2 className="text-sm font-bold text-slate-900">Ad Placements (AdSense vs Custom)</h2>
+        <div>
+          <h2 className="text-sm font-bold text-slate-900">Ad Placements (AdSense vs Custom)</h2>
+          <p className="text-xs text-slate-500 mt-0.5">
+            Google AdSense दिखाने के लिए: AdSense में <strong>Ads → By ad unit → Display ads</strong> बनाएँ, नीचे किसी slot को <strong>AdSense / Script</strong> चुनें, उसका 10-अंकों का <strong>Slot ID</strong> (या पूरा HTML कोड) डालकर <strong>Save</strong> दबाएँ।
+          </p>
+        </div>
         <div className="divide-y divide-slate-100">
           {data.placements.map((p) => (
             <PlacementRow key={p.id} placement={p} onSave={(payload) => postAction(payload, "Placement updated")} />
@@ -604,7 +609,7 @@ function PlacementRow({
           <input
             value={adCode}
             onChange={(e) => setAdCode(e.target.value)}
-            placeholder="Paste AdSense HTML/script snippet..."
+            placeholder="Paste AdSense Slot ID (e.g. 1234567890) or <ins> snippet..."
             className="flex-1 min-w-[200px] px-2.5 py-1.5 border border-slate-300 rounded"
           />
         )}
