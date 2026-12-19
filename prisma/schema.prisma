@@ -163,6 +163,16 @@ model ArticleView {
   @@index([date])
 }
 
+model SiteView {
+  id    String   @id @default(cuid())
+  path  String
+  date  DateTime
+  count Int      @default(0)
+
+  @@unique([path, date])
+  @@index([date])
+}
+
 model AiLog {
   id           String   @id @default(cuid())
   feature      String

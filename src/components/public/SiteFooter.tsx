@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getNavData } from "@/lib/news-queries";
 import { AdSlot } from "./AdSlot";
+import { SiteViewTracker } from "./SiteViewTracker";
 
 export async function SiteFooter({ siteName }: { siteName?: string }) {
   const nav = siteName ? null : await getNavData();
@@ -50,6 +51,7 @@ export async function SiteFooter({ siteName }: { siteName?: string }) {
       <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white border-t border-slate-200 flex justify-center py-1 shadow-lg max-h-[84px] overflow-hidden has-[[data-ad-collapsed=true]]:hidden">
         <AdSlot placement="footer-mobile" />
       </div>
+      <SiteViewTracker />
     </>
   );
 }

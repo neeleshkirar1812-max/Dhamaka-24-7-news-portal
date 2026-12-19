@@ -18,11 +18,13 @@ import {
   Settings,
   Tags,
   Trash2,
+  TrendingUp,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const navItems = [
   { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/admin/analytics", label: "Site Views & Analytics", icon: TrendingUp },
   { href: "/admin/articles", label: "Articles", icon: FileText },
   { href: "/admin/auto-news", label: "AI News Desk", icon: Bot },
   { href: "/admin/articles/trash", label: "Trash", icon: Trash2 },
