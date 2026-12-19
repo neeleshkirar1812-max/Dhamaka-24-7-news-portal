@@ -173,7 +173,15 @@ export function AdSlotClient({
       attributeFilter: ["data-ad-status", "data-adsbygoogle-status"],
     });
 
-    if (!ins.getAttribute("data-adsbygoogle-status")) {
+    const isSlotVisible = () =>
+      ins.offsetParent !== null && ins.getBoundingClientRect().width > 0;
+
+    if (
+      !ins.getAttribute("data-adsbygoogle-status") &&
+      ins.dataset.adsPushed !== "1" &&
+      isSlotVisible()
+    ) {
+      ins.dataset.adsPushed = "1";
       try {
         const w = window as unknown as { adsbygoogle?: unknown[] };
         w.adsbygoogle = w.adsbygoogle || [];
