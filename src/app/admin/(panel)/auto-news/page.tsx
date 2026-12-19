@@ -118,7 +118,23 @@ export default function AdminAutoNewsPage() {
   const [logs, setLogs] = useState<LogRow[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [siteUrl, setSiteUrl] = useState("");
-  const [stats, setStats] = useState({ publishedToday: 0, draftsToday: 0, rejectedToday: 0 });
+  const [stats, setStats] = useState<{
+    publishedToday: number;
+    draftsToday: number;
+    rejectedToday: number;
+    errorsToday?: number;
+    pendingDraftArticles?: number;
+  }>({
+    publishedToday: 0,
+    draftsToday: 0,
+    rejectedToday: 0,
+    errorsToday: 0,
+    pendingDraftArticles: 0,
+  });
+  const [logFilter, setLogFilter] = useState<"ALL" | "PUBLISHED" | "DRAFT" | "REJECTED" | "ERROR">(
+    "ALL"
+  );
+  const [loadingLogs, setLoadingLogs] = useState(false);
 
   // Settings form state
   const [savingSettings, setSavingSettings] = useState(false);
@@ -147,21 +163,52 @@ export default function AdminAutoNewsPage() {
     if (d.stats) setStats(d.stats as typeof stats);
   }, []);
 
-  async function loadAll() {
+  const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/auto-news");
+      const res = await fetch(`/api/admin/auto-news?outcome=${logFilter}`);
       if (res.ok) {
         applyDashboardData(await res.json());
       }
     } finally {
       setLoading(false);
     }
+  }, [applyDashboardData, logFilter]);
+
+  async function selectLogFilter(
+    nextFilter: "ALL" | "PUBLISHED" | "DRAFT" | "REJECTED" | "ERROR",
+    scrollToLogs = true
+  ) {
+    setLogFilter(nextFilter);
+    setLoadingLogs(true);
+    try {
+      const res = await fetch(`/api/admin/auto-news?outcome=${nextFilter}`);
+      if (res.ok) {
+        applyDashboardData(await res.json());
+      }
+    } finally {
+      setLoadingLogs(false);
+    }
+    if (scrollToLogs && typeof document !== "undefined") {
+      document.getElementById("audit-logs-section")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
+  }
+
+  function focusEngineSettings() {
+    if (typeof document !== "undefined") {
+      document.getElementById("engine-settings")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    }
   }
 
   useEffect(() => {
     let active = true;
-    fetch("/api/admin/auto-news")
+    fetch("/api/admin/auto-news?outcome=ALL")
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (active && d) applyDashboardData(d);
@@ -423,10 +470,19 @@ export default function AdminAutoNewsPage() {
         </div>
       )}
 
-      {/* Quick KPI Row */}
+      {/* Quick KPI Row (Interactive Clickable Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-xs text-slate-500">AI Engine Status</div>
+        <button
+          type="button"
+          onClick={focusEngineSettings}
+          className="text-left bg-white rounded-xl border border-slate-200 hover:border-slate-400 hover:shadow-md p-4 transition cursor-pointer group"
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>AI Engine Status</span>
+            <span className="text-[10px] font-semibold text-slate-400 group-hover:text-slate-700">
+              Settings ↓
+            </span>
+          </div>
           <div className="mt-1 flex items-center gap-2 font-bold text-slate-900">
             <span
               className={`w-2.5 h-2.5 rounded-full ${
@@ -439,29 +495,72 @@ export default function AdminAutoNewsPage() {
             Model: {aiStatus?.model || "gemini-3.5-flash-lite"} · {aiStatus?.todayCalls ?? 0}/
             {aiStatus?.dailyLimit ?? 200} calls today
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-xs text-slate-500">Published Today (Verified)</div>
+        <button
+          type="button"
+          onClick={() => void selectLogFilter(logFilter === "PUBLISHED" ? "ALL" : "PUBLISHED")}
+          className={`text-left bg-white rounded-xl border p-4 transition cursor-pointer group hover:shadow-md ${
+            logFilter === "PUBLISHED"
+              ? "border-emerald-600 ring-2 ring-emerald-200"
+              : "border-slate-200 hover:border-emerald-400"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Published Today (Verified)</span>
+            <span className="text-[10px] font-semibold text-emerald-700 opacity-80 group-hover:opacity-100">
+              Filter Logs ↓
+            </span>
+          </div>
           <div className="text-2xl font-extrabold text-emerald-700 mt-1">
             {stats.publishedToday}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Threshold: ≥ {config.minScore}%
+            Threshold: ≥ {config.minScore}% · Click to inspect
           </div>
-        </div>
+        </button>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-xs text-slate-500">Queued in Drafts</div>
+        <button
+          type="button"
+          onClick={() => void selectLogFilter(logFilter === "DRAFT" ? "ALL" : "DRAFT")}
+          className={`text-left bg-white rounded-xl border p-4 transition cursor-pointer group hover:shadow-md ${
+            logFilter === "DRAFT"
+              ? "border-amber-600 ring-2 ring-amber-200"
+              : "border-slate-200 hover:border-amber-400"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Queued in Drafts</span>
+            <span className="text-[10px] font-semibold text-amber-700 opacity-80 group-hover:opacity-100">
+              Filter Logs ↓
+            </span>
+          </div>
           <div className="text-2xl font-extrabold text-amber-600 mt-1">{stats.draftsToday}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Needs manual review</div>
-        </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            Needs manual review · {stats.pendingDraftArticles ?? 0} pending now
+          </div>
+        </button>
 
-        <div className="bg-white rounded-xl border border-slate-200 p-4">
-          <div className="text-xs text-slate-500">Rejected (Fake / Disputed)</div>
+        <button
+          type="button"
+          onClick={() => void selectLogFilter(logFilter === "REJECTED" ? "ALL" : "REJECTED")}
+          className={`text-left bg-white rounded-xl border p-4 transition cursor-pointer group hover:shadow-md ${
+            logFilter === "REJECTED"
+              ? "border-red-600 ring-2 ring-red-200"
+              : "border-slate-200 hover:border-red-400"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>Rejected (Fake / Disputed)</span>
+            <span className="text-[10px] font-semibold text-red-700 opacity-80 group-hover:opacity-100">
+              Filter Logs ↓
+            </span>
+          </div>
           <div className="text-2xl font-extrabold text-red-700 mt-1">{stats.rejectedToday}</div>
-          <div className="text-[11px] text-slate-500 mt-1">Blocked before upload</div>
-        </div>
+          <div className="text-[11px] text-slate-500 mt-1">
+            Blocked before upload · {stats.errorsToday ?? 0} AI errors today
+          </div>
+        </button>
       </div>
 
       {/* Latest Scan Output Banner */}
@@ -535,8 +634,9 @@ export default function AdminAutoNewsPage() {
 
       {/* Automation Settings */}
       <form
+        id="engine-settings"
         onSubmit={saveSettings}
-        className="bg-white rounded-xl border border-slate-200 p-5 space-y-4"
+        className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 scroll-mt-20"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
           <h2 className="text-base font-bold text-slate-900">
@@ -869,11 +969,47 @@ export default function AdminAutoNewsPage() {
       </div>
 
       {/* Fact-Check Verification Log */}
-      <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
-        <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-          <ShieldCheck className="w-4 h-4 text-emerald-700" />
-          Fact-Check Audit Log (ताज़ा जांच इतिहास)
-        </h2>
+      <div
+        id="audit-logs-section"
+        className="bg-white rounded-xl border border-slate-200 p-5 space-y-4 scroll-mt-20"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-emerald-700" />
+            Fact-Check Audit Log (ताज़ा जांच इतिहास)
+            {loadingLogs && <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-400" />}
+          </h2>
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+            {(
+              [
+                { key: "ALL", label: "All Logs" },
+                { key: "PUBLISHED", label: `Published (${stats.publishedToday})` },
+                { key: "DRAFT", label: `Drafts (${stats.draftsToday})` },
+                { key: "REJECTED", label: `Rejected (${stats.rejectedToday})` },
+                { key: "ERROR", label: `Errors (${stats.errorsToday ?? 0})` },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => void selectLogFilter(tab.key, false)}
+                className={`px-2.5 py-1 rounded-full font-semibold transition cursor-pointer ${
+                  logFilter === tab.key
+                    ? "bg-slate-900 text-white"
+                    : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+            <Link
+              href="/admin/articles?status=DRAFT"
+              className="ml-1 inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 hover:bg-amber-200 font-semibold"
+            >
+              Open Pending Drafts ({stats.pendingDraftArticles ?? 0}) →
+            </Link>
+          </div>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm text-left">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs text-slate-600">

@@ -47,7 +47,7 @@ export function AdminShell({
 
   return (
     <div className="min-h-screen flex bg-slate-100 text-slate-900">
-      <aside className="w-64 bg-slate-900 text-slate-100 flex-shrink-0 hidden md:flex flex-col">
+      <aside className="w-64 bg-slate-900 text-slate-100 flex-shrink-0 hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen">
         <div className="h-14 px-4 flex items-center gap-2 border-b border-slate-800">
           <Megaphone className="w-5 h-5 text-red-500" />
           <span className="font-bold tracking-tight">Newsroom CMS</span>
@@ -104,7 +104,7 @@ export function AdminShell({
       </aside>
 
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-2">
+        <header className="sticky top-0 z-30 h-14 bg-white border-b border-slate-200 px-4 md:px-6 flex items-center justify-between gap-2 shadow-2xs">
           <div className="flex items-center gap-2 sm:gap-3">
             <span className="font-semibold text-sm text-slate-700 md:hidden">Newsroom CMS</span>
             <Link
@@ -131,7 +131,7 @@ export function AdminShell({
             </button>
           </div>
         </header>
-        <nav className="md:hidden bg-slate-900 text-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
+        <nav className="sticky top-14 z-20 md:hidden bg-slate-900 text-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
           {navItems.map((item) => {
             const active =
               item.href === "/admin"

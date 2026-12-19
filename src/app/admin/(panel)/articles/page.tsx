@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import {
   CheckSquare,
@@ -34,15 +34,24 @@ interface CategoryItem {
   name: string;
 }
 
-export default function AdminArticlesPage() {
+function AdminArticlesContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialStatusParam = searchParams.get("status")?.toUpperCase();
+  const validInitialStatus =
+    initialStatusParam === "DRAFT" ||
+    initialStatusParam === "PUBLISHED" ||
+    initialStatusParam === "UNPUBLISHED"
+      ? initialStatusParam
+      : "ALL";
+
   const [articles, setArticles] = useState<ArticleRow[]>([]);
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [selected, setSelected] = useState<string[]>([]);
 
   // Filters
-  const [status, setStatus] = useState("ALL");
+  const [status, setStatus] = useState(validInitialStatus);
   const [categoryId, setCategoryId] = useState("ALL");
   const [search, setSearch] = useState("");
   const [from, setFrom] = useState("");
@@ -487,5 +496,13 @@ export default function AdminArticlesPage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function AdminArticlesPage() {
+  return (
+    <Suspense fallback={<div className="p-6 text-sm text-slate-400">Loading articles...</div>}>
+      <AdminArticlesContent />
+    </Suspense>
   );
 }

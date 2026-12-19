@@ -42,35 +42,54 @@ const PatchSchema = z.union([
   }),
 ]);
 
-export async function GET() {
+const ALLOWED_OUTCOMES = new Set(["PUBLISHED", "DRAFT", "REJECTED", "ERROR", "SKIPPED"]);
+
+export async function GET(req: Request) {
   const session = await getAdminSession();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   await ensureDefaultAutoNewsTopics();
 
+  const { searchParams } = new URL(req.url);
+  const rawOutcome = (searchParams.get("outcome") ?? "ALL").trim().toUpperCase();
+  const outcomeFilter = ALLOWED_OUTCOMES.has(rawOutcome) ? rawOutcome : null;
+
   const startOfDay = new Date();
   startOfDay.setHours(0, 0, 0, 0);
 
-  const [config, aiStatus, topics, logs, categories, publishedToday, draftsToday, rejectedToday] =
-    await Promise.all([
-      getAutoNewsConfig(),
-      getAiStatus(),
-      prisma.autoNewsTopic.findMany({
-        orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
-        include: { category: { select: { id: true, name: true, slug: true } } },
-      }),
-      prisma.autoNewsLog.findMany({
-        orderBy: { createdAt: "desc" },
-        take: 40,
-      }),
-      prisma.category.findMany({
-        orderBy: [{ order: "asc" }, { name: "asc" }],
-        select: { id: true, name: true, slug: true, parentId: true },
-      }),
-      prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "PUBLISHED" } }),
-      prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "DRAFT" } }),
-      prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "REJECTED" } }),
-    ]);
+  const [
+    config,
+    aiStatus,
+    topics,
+    logs,
+    categories,
+    publishedToday,
+    draftsToday,
+    rejectedToday,
+    errorsToday,
+    pendingDraftArticles,
+  ] = await Promise.all([
+    getAutoNewsConfig(),
+    getAiStatus(),
+    prisma.autoNewsTopic.findMany({
+      orderBy: [{ priority: "desc" }, { createdAt: "asc" }],
+      include: { category: { select: { id: true, name: true, slug: true } } },
+    }),
+    prisma.autoNewsLog.findMany({
+      where: outcomeFilter ? { outcome: outcomeFilter } : undefined,
+      orderBy: { createdAt: "desc" },
+      take: outcomeFilter ? 100 : 60,
+    }),
+    prisma.category.findMany({
+      orderBy: [{ order: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, slug: true, parentId: true },
+    }),
+    prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "PUBLISHED" } }),
+    prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "DRAFT" } }),
+    prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "REJECTED" } }),
+    prisma.autoNewsLog.count({ where: { createdAt: { gte: startOfDay }, outcome: "ERROR" } }),
+    prisma.article.count({ where: { status: "DRAFT", deletedAt: null } }),
+  ]);
 
   return NextResponse.json({
     config,
@@ -79,7 +98,7 @@ export async function GET() {
     logs,
     categories,
     siteUrl: env.siteUrl,
-    stats: { publishedToday, draftsToday, rejectedToday },
+    stats: { publishedToday, draftsToday, rejectedToday, errorsToday, pendingDraftArticles },
   });
 }
 
