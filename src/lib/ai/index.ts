@@ -255,8 +255,8 @@ export async function aiFactCheckAndWriteNews(ctx: AutoNewsCandidateContext) {
       JSON.stringify(payload, null, 2)
     )}`,
     schema: AutoNewsFactCheckOutputSchema,
-    maxTokens: 3200,
-    useSearch: ctx.relatedReports.length === 0,
+    maxTokens: 4096,
+    useSearch: ctx.relatedReports.length < 2,
   });
 
   const rawHtml = /<[a-z][\s\S]*>/i.test(result.contentHtml)

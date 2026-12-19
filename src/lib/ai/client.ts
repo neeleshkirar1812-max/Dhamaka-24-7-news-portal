@@ -415,7 +415,7 @@ async function callGeminiText({
         },
         {
           retries: { strategy: "none" },
-          timeout_ms: candidate.withSearch ? 10_000 : 14_000,
+          timeout_ms: candidate.withSearch ? 15_000 : 18_000,
         }
       );
 
@@ -579,8 +579,14 @@ export async function callAiStructured<T>({
   try {
     const parsed = parseJsonWithRepair(firstRaw);
     return schema.parse(parsed);
-  } catch {
-    const retryRaw = await invoke(firstRaw);
+  } catch (firstErr) {
+    const errHint =
+      firstErr instanceof z.ZodError
+        ? firstErr.issues.map((i) => `${i.path.join(".")}: ${i.message}`).slice(0, 4).join("; ")
+        : firstErr instanceof Error
+          ? firstErr.message.slice(0, 120)
+          : "invalid JSON";
+    const retryRaw = await invoke(`${firstRaw}\n[Validation issue: ${errHint}]`);
     try {
       const parsed = parseJsonWithRepair(retryRaw);
       return schema.parse(parsed);

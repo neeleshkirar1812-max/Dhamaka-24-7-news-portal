@@ -321,6 +321,24 @@ export function tokenOverlapSimilarity(a: string, b: string): number {
   return denom > 0 ? shared / denom : 0;
 }
 
+/**
+ * Strict clustering check so only reports covering the exact same event cluster together.
+ */
+function areSameStoryHeadlines(a: string, b: string): boolean {
+  const ta = normalizeTextTokens(a);
+  const tb = normalizeTextTokens(b);
+  if (ta.size === 0 || tb.size === 0) return false;
+  let shared = 0;
+  for (const w of ta) {
+    if (tb.has(w)) shared += 1;
+  }
+  if (shared < 3) return false;
+  const unionSize = ta.size + tb.size - shared;
+  const jaccard = unionSize > 0 ? shared / unionSize : 0;
+  const minOverlap = shared / Math.min(ta.size, tb.size);
+  return jaccard >= 0.28 || minOverlap >= 0.5;
+}
+
 async function fetchSingleFeed(url: string): Promise<FeedItem[]> {
   if (!isSafePublicHttpUrl(url)) return [];
   try {
@@ -381,7 +399,7 @@ export async function fetchClusteredNewsForTopic(topic: {
 
   const clusters: FeedCluster[] = [];
   for (const item of flat) {
-    const existing = clusters.find((c) => tokenOverlapSimilarity(c.primary.title, item.title) >= 0.26);
+    const existing = clusters.find((c) => areSameStoryHeadlines(c.primary.title, item.title));
     if (existing) {
       const primaryIsWrapper = existing.primary.link.includes("news.google.com");
       const itemIsDirect = !item.link.includes("news.google.com");
