@@ -36,6 +36,17 @@ const navItems = [
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
+function isNavActive(pathname: string, href: string): boolean {
+  if (href === "/admin") return pathname === "/admin";
+  if (href === "/admin/articles") {
+    return (
+      pathname === "/admin/articles" ||
+      (pathname.startsWith("/admin/articles/") && !pathname.startsWith("/admin/articles/trash"))
+    );
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
 export function AdminShell({
   children,
   adminEmail,
@@ -55,10 +66,7 @@ export function AdminShell({
         <nav className="flex-1 p-3 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
-                : pathname.startsWith(item.href);
+            const active = isNavActive(pathname, item.href);
             return (
               <Link
                 key={item.href}
@@ -133,10 +141,7 @@ export function AdminShell({
         </header>
         <nav className="sticky top-14 z-20 md:hidden bg-slate-900 text-slate-200 px-3 py-2 flex items-center gap-1.5 overflow-x-auto">
           {navItems.map((item) => {
-            const active =
-              item.href === "/admin"
-                ? pathname === "/admin"
-                : pathname.startsWith(item.href);
+            const active = isNavActive(pathname, item.href);
             return (
               <Link
                 key={item.href}

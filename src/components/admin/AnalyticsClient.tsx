@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -92,6 +92,8 @@ const RANGE_TABS: { value: AnalyticsRange; label: string }[] = [
   { value: "all", label: "कुल (All-Time)" },
 ];
 
+const emptySubscribe = () => () => {};
+
 export function AnalyticsClient({ initialData }: { initialData: AnalyticsReport }) {
   const [range, setRange] = useState<AnalyticsRange>(initialData.range);
   const [year, setYear] = useState<number>(initialData.selectedYear);
@@ -102,6 +104,11 @@ export function AnalyticsClient({ initialData }: { initialData: AnalyticsReport 
   const [data, setData] = useState<AnalyticsReport>(initialData);
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string>("");
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
   const isInitialMount = useRef(true);
 
   const loadAnalytics = useCallback(async () => {
@@ -381,17 +388,21 @@ export function AnalyticsClient({ initialData }: { initialData: AnalyticsReport 
           </div>
 
           <div className="h-72 w-full min-w-0">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.chartSeries}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
-                <YAxis tick={{ fontSize: 11, fill: "#475569" }} allowDecimals={false} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 12 }} />
-                <Bar dataKey="siteViews" name="Site Views (कुल पेज)" fill="#b91c1c" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="articleViews" name="News Reads (खबरें)" fill="#0f172a" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
+            {mounted ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={data.chartSeries}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="label" tick={{ fontSize: 11, fill: "#475569" }} />
+                  <YAxis tick={{ fontSize: 11, fill: "#475569" }} allowDecimals={false} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 12 }} />
+                  <Bar dataKey="siteViews" name="Site Views (कुल पेज)" fill="#b91c1c" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="articleViews" name="News Reads (खबरें)" fill="#0f172a" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="h-full w-full rounded-lg bg-slate-50 animate-pulse" />
+            )}
           </div>
         </div>
 
@@ -587,12 +598,13 @@ export function AnalyticsClient({ initialData }: { initialData: AnalyticsReport 
                       <td className="py-2.5 pr-3 text-xs text-slate-600 whitespace-nowrap">
                         {row.categoryName}
                       </td>
-                      <td className="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">
+                      <td suppressHydrationWarning className="py-2.5 pr-3 text-xs text-slate-500 whitespace-nowrap">
                         {row.publishedAt
                           ? new Date(row.publishedAt).toLocaleDateString("hi-IN", {
                               day: "2-digit",
                               month: "short",
                               year: "numeric",
+                              timeZone: "Asia/Kolkata",
                             })
                           : "-"}
                       </td>
