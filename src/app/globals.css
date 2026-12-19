@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 :root {
+  color-scheme: light;
   --background: #f8fafc;
   --foreground: #0f172a;
   --brand: #b91c1c;
@@ -122,4 +123,13 @@ body {
   border-radius: 0.75rem;
   margin: 1.25rem 0;
   background: #000;
+}
+
+/* Collapse unfilled AdSense units per Google AdSense guidelines */
+ins.adsbygoogle {
+  background: transparent;
+}
+
+ins.adsbygoogle[data-ad-status="unfilled"] {
+  display: none !important;
 }

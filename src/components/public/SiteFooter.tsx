@@ -34,10 +34,10 @@ export async function SiteFooter({ siteName }: { siteName?: string }) {
               <li><Link href="/privacy-policy" className="hover:text-white">गोपनीयता नीति (Privacy Policy)</Link></li>
               <li><Link href="/terms" className="hover:text-white">नियम और शर्तें (Terms)</Link></li>
               <li><Link href="/disclaimer" className="hover:text-white">अस्वीकरण (Disclaimer)</Link></li>
-              <li><Link href="/sitemap.xml" className="hover:text-white">Sitemap</Link></li>
-              <li><Link href="/news-sitemap.xml" className="hover:text-white">Google News Sitemap</Link></li>
-              <li><Link href="/rss.xml" className="hover:text-white">RSS Feed</Link></li>
-              <li><Link href="/ads.txt" className="hover:text-white">ads.txt</Link></li>
+              <li><a href="/sitemap.xml" className="hover:text-white">Sitemap</a></li>
+              <li><a href="/news-sitemap.xml" className="hover:text-white">Google News Sitemap</a></li>
+              <li><a href="/rss.xml" className="hover:text-white">RSS Feed</a></li>
+              <li><a href="/ads.txt" className="hover:text-white">ads.txt</a></li>
             </ul>
           </div>
         </div>
@@ -47,7 +47,7 @@ export async function SiteFooter({ siteName }: { siteName?: string }) {
       </footer>
 
       {/* Sticky Mobile Footer Ad */}
-      <div className="fixed bottom-0 inset-x-0 z-30 md:hidden bg-white border-t border-slate-200 flex justify-center py-1 shadow-lg">
+      <div className="fixed bottom-0 inset-x-0 z-40 md:hidden bg-white border-t border-slate-200 flex justify-center py-1 shadow-lg max-h-[84px] overflow-hidden has-[[data-ad-collapsed=true]]:hidden">
         <AdSlot placement="footer-mobile" />
       </div>
     </>

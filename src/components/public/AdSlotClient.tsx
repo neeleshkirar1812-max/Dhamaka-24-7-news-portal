@@ -104,12 +104,14 @@ export function AdSlotClient({
   const containerRef = useRef<HTMLDivElement>(null);
   const adsenseWrapRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
+  const [adStatus, setAdStatus] = useState<"pending" | "filled" | "unfilled">("pending");
   const [paused, setPaused] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const trackedIdsRef = useRef<Set<string>>(new Set());
 
   const currentAd = ads.length > 0 ? ads[activeIndex % ads.length] : null;
   const parsedAdSense = type === "ADSENSE" ? parseAdSenseSnippet(adCode, adsenseClientId) : null;
+  const isMobileFooter = placementKey === "footer-mobile";
 
   // Observe container entering viewport
   useEffect(() => {
@@ -149,20 +151,40 @@ export function AdSlotClient({
     }).catch(() => {});
   }, [visible, type, placementId, currentAd?.id]);
 
-  // Initialize AdSense <ins> slot once mounted in the DOM (scripts in innerHTML don't run in React)
+  // Initialize AdSense <ins> slot once mounted in the DOM and collapse cleanly if unfilled
   useEffect(() => {
-    if (!visible || type !== "ADSENSE" || !parsedAdSense) return;
-    const ins = adsenseWrapRef.current?.querySelector("ins.adsbygoogle");
-    if (!ins || ins.getAttribute("data-adsbygoogle-status")) return;
+    if (type !== "ADSENSE" || !parsedAdSense) return;
+    const ins = adsenseWrapRef.current?.querySelector("ins.adsbygoogle") as HTMLElement | null;
+    if (!ins) return;
 
-    try {
-      const w = window as unknown as { adsbygoogle?: unknown[] };
-      w.adsbygoogle = w.adsbygoogle || [];
-      w.adsbygoogle.push({});
-    } catch {
-      // AdSense script blocked or not yet loaded
+    const syncStatus = () => {
+      const status = ins.getAttribute("data-ad-status");
+      if (status === "unfilled") {
+        setAdStatus("unfilled");
+      } else if (status === "filled") {
+        setAdStatus("filled");
+      }
+    };
+
+    syncStatus();
+    const mo = new MutationObserver(syncStatus);
+    mo.observe(ins, {
+      attributes: true,
+      attributeFilter: ["data-ad-status", "data-adsbygoogle-status"],
+    });
+
+    if (!ins.getAttribute("data-adsbygoogle-status")) {
+      try {
+        const w = window as unknown as { adsbygoogle?: unknown[] };
+        w.adsbygoogle = w.adsbygoogle || [];
+        w.adsbygoogle.push({});
+      } catch {
+        // AdSense script blocked or not yet loaded
+      }
     }
-  }, [visible, type, parsedAdSense]);
+
+    return () => mo.disconnect();
+  }, [type, parsedAdSense]);
 
   // Auto-rotate multiple active ads on the same placement
   useEffect(() => {
@@ -186,15 +208,24 @@ export function AdSlotClient({
     }).catch(() => {});
   }
 
-  const sizeClass = SLOT_CONTAINER_CLASS[placementKey] ?? "min-h-[90px] w-full";
+  const isCollapsed = type === "ADSENSE" && adStatus === "unfilled";
+  const sizeClass =
+    type === "ADSENSE"
+      ? isMobileFooter
+        ? "w-full max-w-[360px] px-2"
+        : "w-full"
+      : SLOT_CONTAINER_CLASS[placementKey] ?? "min-h-[90px] w-full";
   const imgSizeClass = SLOT_IMG_CLASS[placementKey] ?? "max-h-[140px] w-auto max-w-full object-contain";
 
   return (
     <div
       ref={containerRef}
+      data-ad-collapsed={isCollapsed ? "true" : undefined}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className={`w-full min-w-0 flex flex-col items-stretch justify-center ${sizeClass}`}
+      className={`w-full min-w-0 flex flex-col items-stretch justify-center ${
+        isCollapsed ? "hidden" : ""
+      } ${sizeClass}`}
     >
       {visible && type === "CUSTOM" && currentAd && (
         <div className="w-full text-center">
@@ -235,26 +266,45 @@ export function AdSlotClient({
         </div>
       )}
 
-      {visible && type === "ADSENSE" && parsedAdSense && (
-        <div ref={adsenseWrapRef} className="w-full min-w-0 text-center">
-          <span className="block text-[9px] uppercase tracking-wider text-slate-400 mb-0.5">
+      {type === "ADSENSE" && parsedAdSense && (
+        <div
+          ref={adsenseWrapRef}
+          className={`w-full min-w-0 text-center overflow-hidden ${
+            isMobileFooter ? "max-h-[70px] flex flex-col items-center" : ""
+          }`}
+        >
+          <span
+            className={`block text-[9px] uppercase tracking-wider text-slate-400 mb-0.5 ${
+              adStatus === "filled" ? "" : "sr-only"
+            }`}
+          >
             Advertisement
           </span>
           <ins
             key={`${placementKey}-${parsedAdSense.adSlot}`}
             className="adsbygoogle"
-            style={{ display: "block", width: "100%" }}
+            style={
+              isMobileFooter
+                ? { display: "inline-block", width: "320px", height: "50px", maxWidth: "100%" }
+                : { display: "block", width: "100%" }
+            }
             data-ad-client={parsedAdSense.adClient}
             data-ad-slot={parsedAdSense.adSlot}
-            data-ad-format={parsedAdSense.adFormat || "auto"}
+            {...(!isMobileFooter
+              ? {
+                  "data-ad-format": parsedAdSense.adFormat || "auto",
+                  "data-full-width-responsive": parsedAdSense.fullWidthResponsive || "true",
+                }
+              : {
+                  "data-full-width-responsive": "false",
+                })}
             {...(parsedAdSense.adLayout ? { "data-ad-layout": parsedAdSense.adLayout } : {})}
             {...(parsedAdSense.adLayoutKey ? { "data-ad-layout-key": parsedAdSense.adLayoutKey } : {})}
-            data-full-width-responsive={parsedAdSense.fullWidthResponsive || "true"}
           />
         </div>
       )}
 
-      {visible && type === "ADSENSE" && !parsedAdSense && adCode && (
+      {type === "ADSENSE" && !parsedAdSense && adCode && (
         <div
           className="w-full min-w-0 text-center"
           dangerouslySetInnerHTML={{ __html: adCode }}

@@ -328,7 +328,7 @@ export default async function ArticleDetailPage({
           {/* Sidebar */}
           <aside className="lg:col-span-4 space-y-6">
             {!article.hideAds && (
-              <div className="bg-white rounded-xl border border-slate-200 p-2.5">
+              <div className="bg-white rounded-xl border border-slate-200 p-2.5 overflow-hidden has-[[data-ad-collapsed=true]]:hidden">
                 <AdSlot placement="sidebar-top" hide={article.hideAds} />
               </div>
             )}
@@ -344,7 +344,7 @@ export default async function ArticleDetailPage({
             </div>
 
             {!article.hideAds && (
-              <div className="sticky top-32 bg-white rounded-xl border border-slate-200 p-2.5">
+              <div className="sticky top-36 z-10 overflow-hidden bg-white rounded-xl border border-slate-200 p-2.5 has-[[data-ad-collapsed=true]]:hidden">
                 <AdSlot placement="sidebar-sticky" hide={article.hideAds} />
               </div>
             )}

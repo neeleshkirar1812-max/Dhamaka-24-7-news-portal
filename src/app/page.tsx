@@ -152,7 +152,7 @@ export default async function HomePage() {
 
           {/* Trending & Ads Sidebar */}
           <aside className="lg:col-span-4 space-y-6">
-            <div className="bg-white rounded-xl border border-slate-200 p-2.5">
+            <div className="bg-white rounded-xl border border-slate-200 p-2.5 overflow-hidden has-[[data-ad-collapsed=true]]:hidden">
               <AdSlot placement="sidebar-top" />
             </div>
 
@@ -168,7 +168,7 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="sticky top-32 bg-white rounded-xl border border-slate-200 p-2.5">
+            <div className="sticky top-36 z-10 overflow-hidden bg-white rounded-xl border border-slate-200 p-2.5 has-[[data-ad-collapsed=true]]:hidden">
               <AdSlot placement="sidebar-sticky" />
             </div>
           </aside>

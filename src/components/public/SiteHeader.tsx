@@ -75,13 +75,13 @@ export async function SiteHeader({ activeSlug }: { activeSlug?: string }) {
         </div>
 
         {/* Header Leaderboard Ad Strip */}
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 pb-3">
+        <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 pb-3 overflow-hidden has-[[data-ad-collapsed=true]]:pb-0">
           <AdSlot placement="header-leaderboard" />
         </div>
       </header>
 
       {/* Sticky Navigation + Breaking Ticker */}
-      <div className="sticky top-0 z-40 shadow-sm">
+      <div className="sticky top-0 z-50 shadow-sm">
         <CategoryNav categories={topCategories} cities={mpCities} activeSlug={activeSlug} />
         <Ticker items={tickerLines} />
       </div>

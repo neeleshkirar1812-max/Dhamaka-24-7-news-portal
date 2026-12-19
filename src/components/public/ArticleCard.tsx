@@ -55,13 +55,20 @@ export function ArticleCard({
         className="group bg-white rounded-lg border border-slate-200 overflow-hidden hover:shadow-md transition flex flex-col"
       >
         <div className="aspect-video bg-slate-100 overflow-hidden">
-          {article.featuredImage && (
+          {article.featuredImage ? (
             <img
               src={article.featuredImage}
               alt={article.imageAlt || article.title}
               loading="lazy"
               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
             />
+          ) : (
+            <div className="w-full h-full bg-gradient-to-br from-red-50 via-slate-50 to-slate-100 flex flex-col items-center justify-center p-4 text-center">
+              <span className="text-xs font-black tracking-tight text-red-700/80">धमाका 24*7</span>
+              <span className="text-[11px] font-medium text-slate-500 mt-1 line-clamp-1">
+                {article.category.name}
+              </span>
+            </div>
           )}
         </div>
         <div className="p-3.5 flex-1 flex flex-col justify-between">
