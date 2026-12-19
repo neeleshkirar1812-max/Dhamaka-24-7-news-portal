@@ -16,9 +16,11 @@ export interface ArticleCardItem {
 export function ArticleCard({
   article,
   variant = "horizontal",
+  hideCategory = false,
 }: {
   article: ArticleCardItem;
   variant?: "horizontal" | "vertical" | "compact";
+  hideCategory?: boolean;
 }) {
   const timeText = formatTimeAgo(article.publishedAt ?? article.createdAt);
 
@@ -41,7 +43,7 @@ export function ArticleCard({
             {article.title}
           </h4>
           <span suppressHydrationWarning className="text-[11px] text-slate-500 mt-1 block">
-            {article.category.name} · {timeText}
+            {hideCategory ? timeText : `${article.category.name} · ${timeText}`}
           </span>
         </div>
       </Link>

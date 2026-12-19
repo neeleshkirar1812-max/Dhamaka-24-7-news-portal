@@ -122,7 +122,7 @@ export default async function CategoryPage({
             </h1>
           </div>
 
-          {category.children.length > 0 && (
+          {category.slug !== "madhya-pradesh" && category.children.length > 0 && (
             <div className="flex flex-wrap gap-1.5">
               {category.children.map((child) => (
                 <Link

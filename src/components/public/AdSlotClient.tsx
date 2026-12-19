@@ -72,7 +72,7 @@ function parseAdSenseSnippet(
 }
 
 const SLOT_CONTAINER_CLASS: Record<string, string> = {
-  "header-leaderboard": "min-h-[50px] w-full",
+  "header-leaderboard": "w-full",
   "sidebar-top": "min-h-[80px] w-full",
   "sidebar-sticky": "min-h-[80px] w-full",
   "in-article-2": "min-h-[60px] w-full",
@@ -82,7 +82,8 @@ const SLOT_CONTAINER_CLASS: Record<string, string> = {
 };
 
 const SLOT_IMG_CLASS: Record<string, string> = {
-  "header-leaderboard": "w-full h-auto max-h-[220px] object-contain bg-slate-50",
+  "header-leaderboard":
+    "w-auto max-w-full h-auto max-h-[76px] sm:max-h-[84px] lg:max-h-[92px] xl:max-h-[104px] object-contain",
   "sidebar-top": "w-full h-auto max-h-[320px] object-contain",
   "sidebar-sticky": "w-full h-auto max-h-[640px] object-contain",
   "in-article-2": "w-full h-auto max-h-[180px] object-contain",
@@ -250,7 +251,7 @@ export function AdSlotClient({
             <img
               src={currentAd.imageUrl}
               alt={currentAd.title}
-              loading="lazy"
+              loading={placementKey === "header-leaderboard" ? "eager" : "lazy"}
               className={`mx-auto rounded border border-slate-200 ${imgSizeClass}`}
             />
           </a>

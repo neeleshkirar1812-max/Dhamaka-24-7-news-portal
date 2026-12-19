@@ -40,9 +40,9 @@ export async function SiteHeader({ activeSlug }: { activeSlug?: string }) {
           </div>
         </div>
 
-        {/* Masthead */}
-        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5 flex-shrink-0">
+        {/* Masthead + Inline Header Leaderboard Ad */}
+        <div className="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-3">
+          <Link href="/" className="order-1 flex items-center gap-2.5 flex-shrink-0">
             <div className="px-2.5 h-10 rounded-lg bg-red-700 text-white flex items-center justify-center font-black text-sm tracking-tight shadow-xs">
               24*7
             </div>
@@ -56,8 +56,13 @@ export async function SiteHeader({ activeSlug }: { activeSlug?: string }) {
             </div>
           </Link>
 
+          {/* Header Leaderboard Ad inside Header */}
+          <div className="order-3 lg:order-2 w-full lg:flex-1 lg:min-w-0 lg:max-w-[540px] flex justify-center overflow-hidden has-[[data-ad-collapsed=true]]:hidden">
+            <AdSlot placement="header-leaderboard" />
+          </div>
+
           {/* Search Bar */}
-          <form action="/search" method="GET" className="relative w-full sm:w-72">
+          <form action="/search" method="GET" className="order-2 lg:order-3 relative w-full sm:w-64 lg:w-56 xl:w-64 flex-shrink-0">
             <input
               type="search"
               name="q"
@@ -72,11 +77,6 @@ export async function SiteHeader({ activeSlug }: { activeSlug?: string }) {
               <Search className="w-4 h-4" />
             </button>
           </form>
-        </div>
-
-        {/* Header Leaderboard Ad Strip */}
-        <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 pb-3 overflow-hidden has-[[data-ad-collapsed=true]]:pb-0">
-          <AdSlot placement="header-leaderboard" />
         </div>
       </header>
 

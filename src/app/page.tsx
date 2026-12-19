@@ -205,7 +205,7 @@ export default async function HomePage() {
                   </div>
                   <div>
                     {city.articles.map((art) => (
-                      <ArticleCard key={art.id} article={art} variant="compact" />
+                      <ArticleCard key={art.id} article={art} variant="compact" hideCategory />
                     ))}
                   </div>
                 </div>
