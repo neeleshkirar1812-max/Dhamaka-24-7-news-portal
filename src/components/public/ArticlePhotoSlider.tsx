@@ -115,7 +115,9 @@ export function ArticlePhotoSlider(props: ArticlePhotoSliderProps) {
                     <img
                       src={story.imageUrl}
                       alt={story.imageAlt || story.title}
-                      loading={idx === 0 ? "eager" : "lazy"}
+                      loading="eager"
+                      fetchPriority={idx === 0 ? "high" : "low"}
+                      decoding="async"
                       className="absolute inset-0 w-full h-full object-cover opacity-85 group-hover/slide:scale-105 transition duration-500"
                     />
                   ) : (

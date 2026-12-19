@@ -1,7 +1,22 @@
 import type { Metadata } from "next";
+import { Inter, Noto_Sans_Devanagari } from "next/font/google";
 import { Toaster } from "sonner";
 import { env } from "@/lib/env";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const notoDevanagari = Noto_Sans_Devanagari({
+  subsets: ["devanagari", "latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  variable: "--font-devanagari",
+  display: "swap",
+});
 
 const adsenseId = /^ca-pub-\d{10,20}$/.test(env.adsenseClientId.trim())
   ? env.adsenseClientId.trim()
@@ -111,7 +126,11 @@ export default function RootLayout({
   };
 
   return (
-    <html lang="hi" suppressHydrationWarning className="h-full antialiased">
+    <html
+      lang="hi"
+      suppressHydrationWarning
+      className={`${inter.variable} ${notoDevanagari.variable} h-full antialiased`}
+    >
       {adsenseId ? (
         <head>
           <script

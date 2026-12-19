@@ -52,7 +52,7 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
+    <main className="min-h-screen flex items-center justify-center bg-slate-100 px-4">
       <div className="w-full max-w-md bg-white rounded-xl shadow-lg border border-slate-200 p-8">
         <div className="flex flex-col items-center mb-6">
           <div className="w-12 h-12 rounded-full bg-red-700 text-white flex items-center justify-center mb-3">
@@ -126,13 +126,13 @@ function LoginForm() {
           </Link>
         </div>
       </div>
-    </div>
+    </main>
   );
 }
 
 export default function AdminLoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-slate-100" />}>
+    <Suspense fallback={<main className="min-h-screen bg-slate-100" />}>
       <LoginForm />
     </Suspense>
   );
