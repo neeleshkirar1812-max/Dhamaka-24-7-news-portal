@@ -16,25 +16,41 @@ function escapeXml(str: string): string {
 
 export async function GET() {
   const base = env.siteUrl.replace(/\/$/, "");
-  const nowIso = new Date().toISOString();
-  const [categories, articles] = await Promise.all([
-    prisma.category.findMany({ select: { slug: true } }),
+  const [categories, articles, categoryMax] = await Promise.all([
+    prisma.category.findMany({ select: { id: true, slug: true } }),
     prisma.article.findMany({
       where: PUBLIC_ARTICLE_WHERE,
-      orderBy: { publishedAt: "desc" },
-      take: 1000,
-      select: { slug: true, title: true, featuredImage: true, updatedAt: true },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      take: 25000,
+      select: { slug: true, title: true, featuredImage: true, updatedAt: true, publishedAt: true },
+    }),
+    prisma.article.groupBy({
+      by: ["categoryId"],
+      where: PUBLIC_ARTICLE_WHERE,
+      _max: { updatedAt: true, publishedAt: true },
     }),
   ]);
 
+  const latestArticleTime =
+    articles[0]?.updatedAt ?? articles[0]?.publishedAt ?? new Date();
+  const homeLastMod = latestArticleTime.toISOString();
+  const catLastModMap = new Map(
+    categoryMax.map((c) => [
+      c.categoryId,
+      (c._max.updatedAt ?? c._max.publishedAt ?? latestArticleTime).toISOString(),
+    ])
+  );
+
   const staticPages = ["about", "contact", "privacy-policy", "terms", "disclaimer"];
   const urls = [
-    `<url><loc>${base}/</loc><lastmod>${nowIso}</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${base}/</loc><lastmod>${homeLastMod}</lastmod><changefreq>hourly</changefreq><priority>1.0</priority></url>`,
+    `<url><loc>${base}/archive</loc><lastmod>${homeLastMod}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`,
     ...staticPages.map(
-      (p) => `<url><loc>${base}/${p}</loc><lastmod>${nowIso}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`
+      (p) => `<url><loc>${base}/${p}</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`
     ),
     ...categories.map(
-      (c) => `<url><loc>${base}/category/${c.slug}</loc><lastmod>${nowIso}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`
+      (c) =>
+        `<url><loc>${base}/category/${c.slug}</loc><lastmod>${catLastModMap.get(c.id) ?? homeLastMod}</lastmod><changefreq>hourly</changefreq><priority>0.8</priority></url>`
     ),
     ...articles.map((a) => {
       const img =

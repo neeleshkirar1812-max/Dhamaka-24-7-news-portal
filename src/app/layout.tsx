@@ -36,14 +36,33 @@ export const metadata: Metadata = {
     "Dhamaka 24*7",
     "धमाका 24*7",
     "धमाका न्यूज़",
+    "मध्य प्रदेश न्यूज़",
     "मध्य प्रदेश समाचार",
+    "MP News",
     "MP News Hindi",
+    "Madhya Pradesh News",
+    "Bhopal News",
+    "Indore News",
+    "Gwalior News",
+    "Jabalpur News",
+    "Ujjain News",
+    "Sagar News",
+    "Rewa News",
+    "Ratlam News",
+    "Rahatgaon News",
     "भोपाल न्यूज़",
     "इंदौर न्यूज़",
     "ताजा खबरें",
     "Hindi News",
     "Breaking News India",
   ],
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/brand-logo.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [{ url: "/brand-logo.png", type: "image/png" }],
+  },
   robots: {
     index: true,
     follow: true,
@@ -62,13 +81,22 @@ export const metadata: Metadata = {
     siteName: "धमाका 24*7 (Dhamaka News)",
     title: "धमाका 24*7 न्यूज़ (Dhamaka News) | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
     description:
-      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों (भोपाल, इंदौर, ग्वालियर, जबलपुर, उज्जैन) और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+    images: [
+      {
+        url: `${env.siteUrl}/og-default.png`,
+        width: 1200,
+        height: 630,
+        alt: "धमाका 24*7 न्यूज़ (Dhamaka News)",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "धमाका 24*7 न्यूज़ (Dhamaka News) | मध्य प्रदेश, देश और दुनिया की ताजा खबरें",
     description:
-      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+      "Dhamaka News — मध्य प्रदेश के सभी प्रमुख शहरों (भोपाल, इंदौर, ग्वालियर, जबलपुर, उज्जैन) और देश-दुनिया की ताजा खबरें, तथ्य-जांच और ब्रेकिंग न्यूज़।",
+    images: [`${env.siteUrl}/og-default.png`],
   },
   alternates: {
     types: {
@@ -105,8 +133,24 @@ export default function RootLayout({
         name: "धमाका 24*7",
         alternateName: ["Dhamaka News", "Dhamaka 24x7", "Dhamaka 24x7 News"],
         url: env.siteUrl,
+        logo: {
+          "@type": "ImageObject",
+          url: `${env.siteUrl}/brand-logo.png`,
+          width: 512,
+          height: 512,
+        },
+        publishingPrinciples: `${env.siteUrl}/about`,
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "editorial",
+          url: `${env.siteUrl}/contact`,
+          availableLanguage: ["hi", "en"],
+        },
         inLanguage: "hi",
-        areaServed: "IN",
+        areaServed: {
+          "@type": "AdministrativeArea",
+          name: "Madhya Pradesh, India",
+        },
       },
       {
         "@type": "WebSite",

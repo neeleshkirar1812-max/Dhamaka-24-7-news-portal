@@ -128,13 +128,21 @@ export default async function HomePage() {
                 <Flame className="w-5 h-5 text-red-700" />
                 ताजा खबरें (Latest News)
               </h2>
-              <Link
-                href="/search"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
-              >
-                <Search className="w-3.5 h-3.5" />
-                पुरानी खबरें खोजें
-              </Link>
+              <div className="flex items-center gap-3">
+                <Link
+                  href="/archive"
+                  className="text-xs font-semibold text-slate-600 hover:text-red-700 hover:underline"
+                >
+                  आर्काइव (Archive)
+                </Link>
+                <Link
+                  href="/search"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-red-700 hover:underline"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  पुरानी खबरें खोजें
+                </Link>
+              </div>
             </div>
 
             <LoadMoreFeed
@@ -179,7 +187,7 @@ export default async function HomePage() {
           <div className="border-b-2 border-red-700 pb-2 flex items-center justify-between">
             <h2 className="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
               <MapPin className="w-5 h-5 text-red-700" />
-              मध्य प्रदेश शहर विशेष (City News)
+              मध्य प्रदेश शहर विशेष (MP City News — Indore, Bhopal, Gwalior, Ujjain)
             </h2>
             <Link href="/category/madhya-pradesh" className="text-xs font-bold text-red-700 hover:underline">
               सभी शहर देखें →

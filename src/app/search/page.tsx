@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Search } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { LATEST_ORDER, PUBLIC_ARTICLE_WHERE } from "@/lib/news-queries";
+import { expandSearchTokenGroups } from "@/lib/seo";
 import { SiteHeader } from "@/components/public/SiteHeader";
 import { SiteFooter } from "@/components/public/SiteFooter";
 import { ArticleCard } from "@/components/public/ArticleCard";
@@ -13,13 +14,17 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
-function buildSearchVariants(query: string): string[] {
-  const trimmed = query.trim();
-  if (!trimmed) return [];
-  const capWords = trimmed.replace(/\b[a-z]/g, (ch) => ch.toUpperCase());
-  return Array.from(
-    new Set([trimmed, trimmed.toLowerCase(), trimmed.toUpperCase(), capWords])
-  );
+function buildTermOrFilters(variants: string[]) {
+  return variants.flatMap((term) => [
+    { title: { contains: term } },
+    { subtitle: { contains: term } },
+    { excerpt: { contains: term } },
+    { content: { contains: term } },
+    { slug: { contains: term.toLowerCase().replace(/\s+/g, "-") } },
+    { category: { name: { contains: term } } },
+    { category: { slug: { contains: term.toLowerCase().replace(/\s+/g, "-") } } },
+    { tags: { some: { tag: { name: { contains: term } } } } },
+  ]);
 }
 
 export default async function SearchPage({
@@ -29,35 +34,46 @@ export default async function SearchPage({
 }) {
   const { q } = await searchParams;
   const query = q?.trim() || "";
-  const variants = buildSearchVariants(query);
+  const tokenGroups = expandSearchTokenGroups(query);
 
-  const orFilters = variants.flatMap((term) => [
-    { title: { contains: term } },
-    { subtitle: { contains: term } },
-    { excerpt: { contains: term } },
-    { content: { contains: term } },
-    { slug: { contains: term.toLowerCase() } },
-    { category: { name: { contains: term } } },
-    { category: { slug: { contains: term.toLowerCase() } } },
-    { tags: { some: { tag: { name: { contains: term } } } } },
-  ]);
-
-  const articles = query
-    ? await prisma.article.findMany({
-        where: {
-          ...PUBLIC_ARTICLE_WHERE,
-          OR: orFilters,
-        },
-        orderBy: LATEST_ORDER,
-        take: 50,
-        include: { category: { select: { name: true, slug: true } } },
-      })
-    : await prisma.article.findMany({
+  const articles = await (async () => {
+    if (!query || tokenGroups.length === 0) {
+      return prisma.article.findMany({
         where: PUBLIC_ARTICLE_WHERE,
         orderBy: LATEST_ORDER,
         take: 20,
         include: { category: { select: { name: true, slug: true } } },
       });
+    }
+
+    const andConditions = tokenGroups.map((variants) => ({
+      OR: buildTermOrFilters(variants),
+    }));
+
+    const strictMatches = await prisma.article.findMany({
+      where: {
+        ...PUBLIC_ARTICLE_WHERE,
+        AND: andConditions,
+      },
+      orderBy: LATEST_ORDER,
+      take: 50,
+      include: { category: { select: { name: true, slug: true } } },
+    });
+
+    if (strictMatches.length > 0 || tokenGroups.length === 1) {
+      return strictMatches;
+    }
+
+    return prisma.article.findMany({
+      where: {
+        ...PUBLIC_ARTICLE_WHERE,
+        OR: tokenGroups.flatMap((variants) => buildTermOrFilters(variants)),
+      },
+      orderBy: LATEST_ORDER,
+      take: 50,
+      include: { category: { select: { name: true, slug: true } } },
+    });
+  })();
 
   return (
     <div className="min-h-screen flex flex-col">

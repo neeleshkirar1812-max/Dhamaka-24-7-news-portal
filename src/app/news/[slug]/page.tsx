@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Calendar, User, TrendingUp, ShieldCheck, AlertTriangle, ExternalLink } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { env } from "@/lib/env";
+import { getCategorySeoProfile } from "@/lib/seo";
 import {
   LATEST_ORDER,
   PUBLIC_ARTICLE_WHERE,
@@ -32,34 +33,56 @@ export async function generateMetadata({
   const { slug } = await params;
   const article = await prisma.article.findFirst({
     where: { slug, ...PUBLIC_ARTICLE_WHERE },
+    include: {
+      category: { select: { name: true, slug: true } },
+      tags: { include: { tag: { select: { name: true } } } },
+    },
   });
 
   if (!article) return {};
 
+  const catSeo = getCategorySeoProfile(article.category);
   const title = article.metaTitle || article.title;
   const description = article.metaDescription || article.excerpt || article.subtitle || "";
   const url = `${env.siteUrl}/news/${article.slug}`;
+  const ogImg = article.featuredImage || `${env.siteUrl}/og-default.png`;
+  const keywords = Array.from(
+    new Set([
+      ...article.tags.map((t) => t.tag.name),
+      article.category.name,
+      catSeo.enName,
+      catSeo.enShort,
+      "Dhamaka News",
+      "धमाका 24*7",
+    ])
+  );
 
   return {
     title,
     description,
+    keywords,
+    authors: [{ name: article.authorName }],
     alternates: {
       canonical: article.canonicalUrl || url,
     },
     openGraph: {
       type: "article",
+      locale: "hi_IN",
+      siteName: "धमाका 24*7 (Dhamaka News)",
       title,
       description,
       url,
       publishedTime: article.publishedAt?.toISOString(),
       modifiedTime: article.updatedAt.toISOString(),
-      images: article.featuredImage ? [{ url: article.featuredImage }] : undefined,
+      section: article.category.name,
+      tags: article.tags.map((t) => t.tag.name),
+      images: [{ url: ogImg, alt: title }],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: article.featuredImage ? [article.featuredImage] : undefined,
+      images: [ogImg],
     },
   };
 }
@@ -103,6 +126,8 @@ export default async function ArticleDetailPage({
   const photoSlides = buildArticlePhotoSlides(article);
 
   const catUrl = `${env.siteUrl}/category/${article.category.slug}`;
+  const articleImages =
+    photoSlides.length > 0 ? photoSlides.map((s) => s.url) : [`${env.siteUrl}/og-default.png`];
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -110,7 +135,7 @@ export default async function ArticleDetailPage({
         "@type": "NewsArticle",
         headline: article.title,
         description: article.metaDescription || article.excerpt || "",
-        image: photoSlides.map((s) => s.url),
+        image: articleImages,
         datePublished: (article.publishedAt ?? article.createdAt).toISOString(),
         dateModified: article.updatedAt.toISOString(),
         inLanguage: "hi",
@@ -126,6 +151,12 @@ export default async function ArticleDetailPage({
           "@id": `${env.siteUrl}/#organization`,
           name: "धमाका 24*7",
           url: env.siteUrl,
+          logo: {
+            "@type": "ImageObject",
+            url: `${env.siteUrl}/brand-logo.png`,
+            width: 512,
+            height: 512,
+          },
         },
         mainEntityOfPage: {
           "@type": "WebPage",

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { TrendingUp } from "lucide-react";
 import { env } from "@/lib/env";
 import { prisma } from "@/lib/prisma";
+import { getCategorySeoProfile } from "@/lib/seo";
 import {
   LATEST_ORDER,
   PUBLIC_ARTICLE_WHERE,
@@ -25,25 +26,34 @@ export async function generateMetadata({
   const { slug } = await params;
   const cat = await prisma.category.findUnique({ where: { slug } });
   if (!cat) return {};
-  const title = `${cat.name} समाचार (News)`;
-  const description = `${cat.name} की ताजा और बड़ी खबरें, विश्लेषण और विशेष रिपोर्ट।`;
+  const seo = getCategorySeoProfile(cat);
   const url = `${env.siteUrl}/category/${cat.slug}`;
   return {
-    title,
-    description,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
     alternates: { canonical: url },
     openGraph: {
       type: "website",
       locale: "hi_IN",
       url,
-      siteName: "धमाका 24*7",
-      title,
-      description,
+      siteName: "धमाका 24*7 (Dhamaka News)",
+      title: seo.title,
+      description: seo.description,
+      images: [
+        {
+          url: `${env.siteUrl}/og-default.png`,
+          width: 1200,
+          height: 630,
+          alt: seo.title,
+        },
+      ],
     },
     twitter: {
       card: "summary_large_image",
-      title,
-      description,
+      title: seo.title,
+      description: seo.description,
+      images: [`${env.siteUrl}/og-default.png`],
     },
   };
 }
@@ -79,6 +89,7 @@ export default async function CategoryPage({
     getTrendingArticles(6),
   ]);
 
+  const catSeo = getCategorySeoProfile(category);
   const catUrl = `${env.siteUrl}/category/${category.slug}`;
   const catJsonLd = {
     "@context": "https://schema.org",
@@ -87,7 +98,8 @@ export default async function CategoryPage({
         "@type": "CollectionPage",
         "@id": catUrl,
         url: catUrl,
-        name: `${category.name} समाचार`,
+        name: catSeo.title,
+        description: catSeo.description,
         inLanguage: "hi",
         isPartOf: { "@id": `${env.siteUrl}/#website` },
       },
@@ -95,7 +107,7 @@ export default async function CategoryPage({
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "होम", item: env.siteUrl },
-          { "@type": "ListItem", position: 2, name: category.name, item: catUrl },
+          { "@type": "ListItem", position: 2, name: `${category.name} (${catSeo.enName})`, item: catUrl },
         ],
       },
     ],
@@ -118,8 +130,11 @@ export default async function CategoryPage({
               <Link href="/" className="hover:text-red-700">होम</Link> / {category.name}
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900">
-              {category.name} समाचार
+              {category.name} न्यूज़ ({catSeo.enName})
             </h1>
+            <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              {catSeo.subtitle}
+            </p>
           </div>
 
           {category.slug !== "madhya-pradesh" && category.children.length > 0 && (

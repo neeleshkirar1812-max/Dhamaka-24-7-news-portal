@@ -20,11 +20,12 @@ export async function SiteFooter({ siteName }: { siteName?: string }) {
           <div>
             <h4 className="font-bold text-white mb-3 text-xs uppercase tracking-wider">प्रमुख श्रेणियां</h4>
             <ul className="space-y-1.5 text-xs">
-              <li><Link href="/category/madhya-pradesh" className="hover:text-white">मध्य प्रदेश</Link></li>
-              <li><Link href="/category/india" className="hover:text-white">देश</Link></li>
-              <li><Link href="/category/world" className="hover:text-white">विदेश</Link></li>
-              <li><Link href="/category/sports" className="hover:text-white">खेल</Link></li>
-              <li><Link href="/category/business" className="hover:text-white">बिजनेस</Link></li>
+              <li><Link href="/category/madhya-pradesh" className="hover:text-white">मध्य प्रदेश (MP News)</Link></li>
+              <li><Link href="/category/indore" className="hover:text-white">इंदौर न्यूज़ (Indore News)</Link></li>
+              <li><Link href="/category/bhopal" className="hover:text-white">भोपाल न्यूज़ (Bhopal News)</Link></li>
+              <li><Link href="/category/india" className="hover:text-white">देश (India News)</Link></li>
+              <li><Link href="/category/world" className="hover:text-white">विदेश (World News)</Link></li>
+              <li><Link href="/archive" className="hover:text-white">समाचार आर्काइव (News Archive)</Link></li>
             </ul>
           </div>
           <div>
